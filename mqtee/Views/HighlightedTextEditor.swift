@@ -25,8 +25,12 @@ struct HighlightedTextEditor: View {
             set: { text = String($0.characters) }
         ))
         .font(.system(.body, design: .monospaced))
+        #if !os(macOS)
+        .autocorrectionDisabled()
+        .textInputAutocapitalization(.never)
+        .background { PlainPunctuationTextView() }
+        #endif
         .scrollContentBackground(.hidden)
-        .frame(minHeight: 100)
         .background(.fill.tertiary, in: .rect(cornerRadius: 8))
         .overlay(alignment: .bottomLeading) {
             if let message = validation?.message {
@@ -75,3 +79,50 @@ struct HighlightedTextEditor: View {
         attributed[start..<end].backgroundColor = Color.red.opacity(0.15)
     }
 }
+
+#if !os(macOS)
+import UIKit
+
+/// Turns off Smart Punctuation on the `UITextView` behind a SwiftUI `TextEditor`, which has no modifier for it:
+/// iOS would otherwise turn every typed `"` and `'` of a JSON or XML payload into a curly quote, and `-` pairs into
+/// dashes. Placed as the editor's background, it looks for the text view next to it in the view hierarchy.
+private struct PlainPunctuationTextView: UIViewRepresentable {
+    func makeUIView(context: Context) -> Probe {
+        Probe()
+    }
+
+    func updateUIView(_ probe: Probe, context: Context) {}
+
+    final class Probe: UIView {
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard window != nil else { return }
+            // The editor's text view is laid out in the same pass; look for it once it is in the hierarchy.
+            Task { @MainActor [weak self] in
+                self?.configureNearestTextView()
+            }
+        }
+
+        private func configureNearestTextView() {
+            var ancestor = superview
+            while let view = ancestor {
+                if let textView = Self.firstTextView(in: view) {
+                    textView.smartQuotesType = .no
+                    textView.smartDashesType = .no
+                    return
+                }
+                ancestor = view.superview
+            }
+        }
+
+        private static func firstTextView(in view: UIView) -> UITextView? {
+            for subview in view.subviews {
+                if let textView = subview as? UITextView ?? firstTextView(in: subview) {
+                    return textView
+                }
+            }
+            return nil
+        }
+    }
+}
+#endif

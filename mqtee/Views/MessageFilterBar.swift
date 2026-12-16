@@ -62,6 +62,10 @@ struct MessageFilterBar: View {
                 .foregroundStyle(.secondary)
             TextField("Filter messages...", text: $filter.payloadSearchText)
                 .textFieldStyle(.plain)
+                .autocorrectionDisabled()
+                #if !os(macOS)
+                .textInputAutocapitalization(.never)
+                #endif
             if !filter.payloadSearchText.isEmpty {
                 Button {
                     filter.payloadSearchText = ""

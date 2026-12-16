@@ -8,17 +8,19 @@
 
 import XCTest
 
-final class ScreenshotTests: XCTestCase {
+nonisolated final class ScreenshotTests: XCTestCase {
 
     var app: XCUIApplication!
 
-    override func setUpWithError() throws {
+    @MainActor
+    override func setUp() async throws {
         continueAfterFailure = true
         app = XCUIApplication()
         app.launchArguments.append("--screenshot-mode")
     }
 
-    override func tearDownWithError() throws {
+    @MainActor
+    override func tearDown() async throws {
         if let app {
             app.terminate()
         }
@@ -27,6 +29,7 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: - Screenshot #0: Welcome (app logo / welcome view)
 
+    @MainActor
     func testWelcome() {
         #if os(iOS)
         if UIDevice.current.userInterfaceIdiom == .phone {
@@ -45,6 +48,7 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: - Screenshot #1: Command Center (connection list)
 
+    @MainActor
     func testCommandCenter() {
         launchApp()
 
@@ -64,6 +68,7 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: - Screenshot #2: Monitor Topics (session with topic tree)
 
+    @MainActor
     func testMonitorTopics() {
         app.launchArguments.append("--screenshot-session")
         launchApp()
@@ -75,6 +80,7 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: - Screenshot #3: Publish Precision (publish panel)
 
+    @MainActor
     func testPublishPrecision() {
         app.launchArguments.append("--screenshot-session")
         launchApp()
@@ -92,6 +98,7 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: - Screenshot #4: Enterprise Security (connection editor)
 
+    @MainActor
     func testEnterpriseSecurity() {
         launchApp()
 
@@ -121,6 +128,7 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: - Screenshot #5: Debug Realtime (event log)
 
+    @MainActor
     func testDebugRealtime() {
         app.launchArguments.append("--screenshot-session")
         launchApp()
@@ -141,6 +149,7 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: - Screenshot #7: MQTT 5 Support (subscription sheet)
 
+    @MainActor
     func testMQTT5Support() {
         app.launchArguments.append("--screenshot-session")
         launchApp()
@@ -158,10 +167,12 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: - Helpers
 
+    @MainActor
     private func launchApp() {
         app.launch()
     }
 
+    @MainActor
     private func saveScreenshot(named name: String) {
         let screenshot = app.screenshot()
         let attachment = XCTAttachment(screenshot: screenshot)
@@ -172,6 +183,7 @@ final class ScreenshotTests: XCTestCase {
         writeScreenshotToRawFolder(screenshot, named: name)
     }
 
+    @MainActor
     private func writeScreenshotToRawFolder(_ screenshot: XCUIScreenshot, named name: String) {
         let fileURL = URL(fileURLWithPath: #filePath)
         let repoRoot = fileURL

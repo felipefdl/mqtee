@@ -7,8 +7,8 @@ import AppIntents
 import Foundation
 
 struct GetRetainedValueIntent: AppIntent {
-    static var title: LocalizedStringResource = "Get Retained MQTT Value"
-    static var description: IntentDescription = "Get the last retained value from an MQTT topic"
+    static let title: LocalizedStringResource = "Get Retained MQTT Value"
+    static let description: IntentDescription = "Get the last retained value from an MQTT topic"
 
     @Parameter(title: "Connection")
     var connection: ConnectionEntity
@@ -19,7 +19,7 @@ struct GetRetainedValueIntent: AppIntent {
     @Parameter(title: "Timeout (seconds)", default: 5, inclusiveRange: (1, 300))
     var timeout: Int
 
-    /// Main actor: the intent client and the generated UniFFI bindings are main-actor isolated.
+    /// Main actor: the intent client builds its connection config from main-actor app models.
     @MainActor
     func perform() async throws -> some ReturnsValue<String> {
         let connections = ConnectionEntityQuery.loadConnections()

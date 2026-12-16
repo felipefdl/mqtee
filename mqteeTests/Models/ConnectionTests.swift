@@ -98,3 +98,23 @@ struct LastWillSettingsTests {
         #expect(lw.retain == false)
     }
 }
+
+@Suite("Connection.isLocalNetworkHost")
+struct LocalNetworkHostTests {
+
+    @Test("private, loopback, link-local and mDNS hosts are local", arguments: [
+        "localhost", "127.0.0.1", "10.1.2.3", "172.16.0.1", "172.31.255.1", "192.168.128.1",
+        "169.254.1.1", "broker.local", " 192.168.1.5 ", "::1", "[::1]", "fd12:3456::1", "fe80::1",
+    ])
+    func local(host: String) {
+        #expect(Connection.isLocalNetworkHost(host))
+    }
+
+    @Test("public addresses and names are not local", arguments: [
+        "test.mosquitto.org", "172.32.0.1", "172.15.0.1", "192.0.2.10", "8.8.8.8", "10.example.com",
+        "fdbroker.example.com", "2001:db8::1", "",
+    ])
+    func notLocal(host: String) {
+        #expect(!Connection.isLocalNetworkHost(host))
+    }
+}

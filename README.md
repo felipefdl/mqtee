@@ -27,9 +27,9 @@ Native multi-platform MQTT client for macOS, iOS, and iPadOS. SwiftUI UI over a 
 ## Requirements
 
 - macOS 26.0+ / iOS 26.0+ / iPadOS 26.0+
-- Xcode 26.0+
+- Xcode 27.0+
 - Swift 6.0+
-- Rust 1.87.0+ (edition 2024)
+- Rust 1.100+ (edition 2024)
 - `just` (`brew install just`)
 - `cargo-bundle-licenses` (`cargo install cargo-bundle-licenses`)
 
@@ -46,7 +46,7 @@ Build and run the `mqtee` scheme in Xcode (Mac or iOS Simulator).
 
 ```sh
 just build-rust       # Rust XCFramework + UniFFI Swift bindings
-just clean-rust       # Clean Rust artifacts and MQTeeCore
+just clean-rust       # Clean Rust artifacts and the MQTeeCore XCFramework
 just check-rust       # cargo check
 just test-rust        # cargo test
 just test-swift       # Swift unit tests (macOS)
@@ -63,7 +63,7 @@ Optional: `just test-ui`, `just test-swift-ios`, `just test-integration`, `just 
 ```
 mqtee/                 # SwiftUI app (Models, Views, Services, Design, Intents)
 rust/                  # MQTT core + UniFFI (rumqttc, tokio, rustls)
-MQTeeCore/             # Generated XCFramework (not committed; build with just build-rust)
+MQTeeCore/             # Swift package for the Rust core: bindings committed, XCFramework built by just build-rust
 mqteeTests/            # Swift Testing unit tests
 mqteeUITests/          # XCTest UI tests
 mqteeIntegrationTests/ # Integration tests against a local rumqttd broker

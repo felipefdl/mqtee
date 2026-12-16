@@ -1,26 +1,28 @@
 import XCTest
 @testable import MQTee
 
-@MainActor
-final class TopicTreePerformanceTests: XCTestCase {
+nonisolated final class TopicTreePerformanceTests: XCTestCase {
 
     // Each test creates a fresh tree before measuring. The tree is stored as
     // an instance property so its deallocation happens in tearDown (on the
     // main actor), avoiding @Observable dealloc crashes inside measure blocks.
     private var tree: TopicTree!
 
-    override func setUp() {
-        super.setUp()
+    @MainActor
+    override func setUp() async throws {
+        try await super.setUp()
         tree = TopicTree()
     }
 
-    override func tearDown() {
+    @MainActor
+    override func tearDown() async throws {
         tree = nil
-        super.tearDown()
+        try await super.tearDown()
     }
 
     // MARK: - addMessage (single insert)
 
+    @MainActor
     func testAddMessage_100UniqueTopics() {
         let topics = BenchmarkHelpers.generateTopics(count: 100)
         let messages = topics.map { BenchmarkHelpers.makeMessage(topic: $0) }
@@ -32,6 +34,7 @@ final class TopicTreePerformanceTests: XCTestCase {
         }
     }
 
+    @MainActor
     func testAddMessage_500UniqueTopics() {
         let topics = BenchmarkHelpers.generateTopics(count: 500)
         let messages = topics.map { BenchmarkHelpers.makeMessage(topic: $0) }
@@ -43,6 +46,7 @@ final class TopicTreePerformanceTests: XCTestCase {
         }
     }
 
+    @MainActor
     func testAddMessage_2000UniqueTopics() {
         let topics = BenchmarkHelpers.generateTopics(count: 2000, depth: 5, breadth: 20)
         let messages = topics.map { BenchmarkHelpers.makeMessage(topic: $0) }
@@ -54,6 +58,7 @@ final class TopicTreePerformanceTests: XCTestCase {
         }
     }
 
+    @MainActor
     func testAddMessage_SameTopic_1000() {
         let messages = (0..<1000).map { i in
             MQTTMessage(topic: "home/living/temperature", payloadString: "{\"value\":\(i)}")
@@ -68,6 +73,7 @@ final class TopicTreePerformanceTests: XCTestCase {
 
     // MARK: - addMessages (batch insert)
 
+    @MainActor
     func testAddMessages_Batch1000() {
         let messages = BenchmarkHelpers.makeBatchMessages(count: 1000, uniqueTopics: 100)
 
@@ -76,6 +82,7 @@ final class TopicTreePerformanceTests: XCTestCase {
         }
     }
 
+    @MainActor
     func testAddMessages_Batch5000() {
         let messages = BenchmarkHelpers.makeBatchMessages(count: 5000, uniqueTopics: 200)
 
@@ -86,6 +93,7 @@ final class TopicTreePerformanceTests: XCTestCase {
 
     // MARK: - Deep and wide topic structures
 
+    @MainActor
     func testAddMessages_DeepTopics_500() {
         let topics = BenchmarkHelpers.generateTopics(count: 500, depth: 10, breadth: 5)
         let messages = topics.map { BenchmarkHelpers.makeMessage(topic: $0) }
@@ -95,6 +103,7 @@ final class TopicTreePerformanceTests: XCTestCase {
         }
     }
 
+    @MainActor
     func testAddMessages_WideSiblings_500() {
         let messages = (0..<500).map { i in
             MQTTMessage(topic: "home/device\(i)", payloadString: "{\"id\":\(i)}")
@@ -109,6 +118,7 @@ final class TopicTreePerformanceTests: XCTestCase {
 
     // MARK: - findNode lookup
 
+    @MainActor
     func testFindNode_InLargeTree() {
         let topics = BenchmarkHelpers.generateTopics(count: 5000, depth: 5, breadth: 30)
         let messages = topics.map { BenchmarkHelpers.makeMessage(topic: $0) }
@@ -127,6 +137,7 @@ final class TopicTreePerformanceTests: XCTestCase {
 
     // MARK: - Eviction
 
+    @MainActor
     func testEviction_BeyondMaxNodes() {
         let messages = (0..<12000).map { i in
             MQTTMessage(topic: "topic\(i)", payloadString: "{}")

@@ -32,8 +32,8 @@ Products/
 # Rust build artifacts
 rust/target/
 
-# MQTeeCore - built XCFramework (regenerated via `just build-rust`)
-MQTeeCore/
+# MQTeeCore - built XCFramework (regenerated via `just build-rust`); Package.swift and bindings are committed
+MQTeeCore/mqtee_core.xcframework/
 
 # Local agent / editor tooling
 .claude/

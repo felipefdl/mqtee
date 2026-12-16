@@ -2,7 +2,7 @@ import SwiftUI
 
 extension PublishPanelContent {
     func performPublish() {
-        guard !topic.isEmpty else { return }
+        guard !topic.isEmpty, session.isConnected else { return }
 
         let pubContentType = mqttContentType.isEmpty ? nil : mqttContentType
         let pubResponseTopic = responseTopic.isEmpty ? nil : responseTopic

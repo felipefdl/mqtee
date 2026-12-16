@@ -6,7 +6,7 @@ enum PublishFeedback {
 }
 
 struct PublishPanelContent: View {
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.horizontalSizeClass) var horizontalSizeClass
     @Environment(\.colorScheme) var colorScheme
     @Bindable var session: SessionStore
     var isPinned: Bool = false
@@ -32,7 +32,9 @@ struct PublishPanelContent: View {
     @State var publishFeedback: PublishFeedback?
     @State var feedbackTask: Task<Void, Never>?
     @State var showCloseAllConfirmation: Bool = false
-    @State private var showMqtt5Sheet: Bool = false
+    @State var showMqtt5Sheet: Bool = false
+    /// Width the panel is given: too narrow for the tab list beside the form, the tabs go in a menu.
+    @State var panelWidth: CGFloat = 0
     @State var mqttContentType: String = ""
     @State var responseTopic: String = ""
     @State var correlationData: String = ""
@@ -44,7 +46,7 @@ struct PublishPanelContent: View {
         VStack(spacing: 0) {
             topBar
             Divider()
-            if horizontalSizeClass == .compact {
+            if listsTabsInMenu {
                 VStack(spacing: 0) {
                     if session.publishTabs.count > 1 {
                         tabPickerBar
@@ -61,6 +63,21 @@ struct PublishPanelContent: View {
                     contentArea
                 }
             }
+        }
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.width
+        } action: { newWidth in
+            panelWidth = newWidth
+        }
+        .sheet(isPresented: $showMqtt5Sheet) {
+            Mqtt5PropertiesSheet(
+                mqttContentType: $mqttContentType,
+                responseTopic: $responseTopic,
+                correlationData: $correlationData,
+                messageExpiryInterval: $messageExpiryInterval,
+                payloadFormatIndicator: $payloadFormatIndicator,
+                userProperties: $userProperties
+            )
         }
         .onAppear { loadActiveTab() }
         .onDisappear {
@@ -207,78 +224,10 @@ struct PublishPanelContent: View {
             .buttonStyle(.glassProminent)
             .tint(publishButtonTint)
             .controlSize(.small)
-            .disabled(topic.isEmpty)
+            .disabled(topic.isEmpty || !session.isConnected)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-    }
-
-    // MARK: - Content Area
-
-    private var contentArea: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            LabeledContent("Topic") {
-                TextField("e.g. sensors/temperature", text: $topic)
-                    .textFieldStyle(.roundedBorder)
-                    .autocorrectionDisabled()
-                    #if !os(macOS)
-                    .textInputAutocapitalization(.never)
-                    #endif
-            }
-
-            LabeledContent("Format") {
-                Picker("Format", selection: $payloadFormat) {
-                    ForEach(PublishPayloadFormat.allCases, id: \.self) { format in
-                        Text(format.localizedName).tag(format)
-                    }
-                }
-                #if os(macOS)
-                .pickerStyle(.segmented)
-                #else
-                .pickerStyle(.menu)
-                #endif
-                .labelsHidden()
-            }
-
-            payloadEditor
-
-            qosRetainRow
-
-            if session.connection.mqttVersion == .v5 {
-                Button {
-                    showMqtt5Sheet = true
-                } label: {
-                    HStack {
-                        Label("MQTT 5 Properties", systemImage: "list.bullet.rectangle")
-                        Spacer()
-                        if hasMqtt5PropertiesSet {
-                            Image(systemName: "circle.fill")
-                                .font(.system(size: 6))
-                                .foregroundStyle(.blue)
-                        }
-                    }
-                }
-                .buttonStyle(.glass)
-                .controlSize(.small)
-                .sheet(isPresented: $showMqtt5Sheet) {
-                    Mqtt5PropertiesSheet(
-                        mqttContentType: $mqttContentType,
-                        responseTopic: $responseTopic,
-                        correlationData: $correlationData,
-                        messageExpiryInterval: $messageExpiryInterval,
-                        payloadFormatIndicator: $payloadFormatIndicator,
-                        userProperties: $userProperties
-                    )
-                }
-            }
-        }
-        .padding(12)
-    }
-
-    private var hasMqtt5PropertiesSet: Bool {
-        !mqttContentType.isEmpty || !responseTopic.isEmpty || !correlationData.isEmpty
-            || !messageExpiryInterval.isEmpty || payloadFormatIndicator != .unspecified
-            || !userProperties.isEmpty
     }
 }
 

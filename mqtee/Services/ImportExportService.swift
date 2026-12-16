@@ -114,6 +114,7 @@ enum ImportExportService {
                 allowInsecureTLS: oldConnection.allowInsecureTLS,
                 lastWill: oldConnection.lastWill,
                 persistSession: oldConnection.persistSession,
+                autoSubscribe: oldConnection.autoSubscribe,
                 createdAt: Date(),
                 lastConnectedAt: nil
             )

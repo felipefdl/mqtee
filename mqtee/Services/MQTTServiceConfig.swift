@@ -1,4 +1,5 @@
 import Foundation
+import MQTeeCore
 
 // MARK: - Configuration Types
 
@@ -120,7 +121,7 @@ struct MQTTSubscriptionConfig {
 
 // MARK: - Rust Type Conversions
 
-extension MQTTVersion {
+nonisolated extension MQTTVersion {
     func toRust() -> MqttVersion {
         switch self {
         case .v311: return .v311
@@ -129,7 +130,7 @@ extension MQTTVersion {
     }
 }
 
-extension QoSLevel {
+nonisolated extension QoSLevel {
     func toRust() -> QosLevel {
         switch self {
         case .atMostOnce: return .atMostOnce

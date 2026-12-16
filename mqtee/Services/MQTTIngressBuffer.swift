@@ -1,15 +1,15 @@
 import Foundation
+import MQTeeCore
 import Synchronization
 
 /// One entry of the ordered ingress queue: a received message or any other connection event.
-/// `ConnectionEvent` is an immutable generated value type; it is never mutated after being enqueued.
-enum MQTTIngressItem: @unchecked Sendable {
+nonisolated enum MQTTIngressItem: Sendable {
     case message(MQTTMessage)
     case event(ConnectionEvent)
 }
 
 /// Contents taken from the buffer by one main-actor drain.
-struct MQTTIngressDrain {
+nonisolated struct MQTTIngressDrain: Sendable {
     var items: [MQTTIngressItem] = []
     /// Messages discarded (oldest first) since the previous drain because the buffer exceeded its cap.
     var dropped = 0
@@ -20,7 +20,7 @@ struct MQTTIngressDrain {
 /// Holds at most one outstanding drain request at a time and bounds the number of buffered
 /// messages: once the count exceeds twice the limit the oldest messages are dropped (amortised O(1)),
 /// and `take()` enforces the limit exactly. Non-message events are never dropped or reordered.
-final class MQTTIngressBuffer: Sendable {
+nonisolated final class MQTTIngressBuffer: Sendable {
     enum Schedule {
         /// A drain is already outstanding; nothing to do.
         case none

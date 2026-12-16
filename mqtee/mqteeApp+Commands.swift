@@ -5,19 +5,10 @@ struct MQTeeCommands: Commands {
     @FocusedValue(\.selectedConnection) private var selectedConnection
     @FocusedValue(\.activeSession) private var activeSession
     @FocusedValue(\.sidebarMode) private var sidebarMode
-    @FocusedValue(\.editConnection) private var editConnection
-    @FocusedValue(\.deleteConnection) private var deleteConnection
-    @FocusedValue(\.duplicateConnection) private var duplicateConnection
-    @FocusedValue(\.connectToConnection) private var connectToConnection
+    @FocusedValue(\.connectionCommands) private var connectionCommands
     @FocusedValue(\.selectedMessage) private var selectedMessage
     @FocusedValue(\.selectedTopicNode) private var selectedTopicNode
-    @FocusedValue(\.importConnections) private var importConnections
-    @FocusedValue(\.exportConnections) private var exportConnections
     @FocusedValue(\.showPublishPanel) private var showPublishPanel
-    @FocusedValue(\.resetAllData) private var resetAllData
-    #if DEBUG
-    @FocusedValue(\.resetAndAddSampleBrokers) private var resetAndAddSampleBrokers
-    #endif
 
     let openWindow: OpenWindowAction
 
@@ -39,7 +30,7 @@ struct MQTeeCommands: Commands {
 
             Button("Connect") {
                 if let connection = selectedConnection {
-                    connectToConnection?(connection)
+                    connectionCommands?.send(.connect(connection))
                 }
             }
             .keyboardShortcut(.return, modifiers: [.command, .shift])
@@ -47,7 +38,7 @@ struct MQTeeCommands: Commands {
 
             Button("Edit Connection...") {
                 if let connection = selectedConnection {
-                    editConnection?(connection)
+                    connectionCommands?.send(.edit(connection))
                 }
             }
             .keyboardShortcut("e", modifiers: .command)
@@ -55,15 +46,15 @@ struct MQTeeCommands: Commands {
 
             Button("Duplicate Connection") {
                 if let connection = selectedConnection {
-                    duplicateConnection?(connection)
+                    connectionCommands?.send(.duplicate(connection))
                 }
             }
             .keyboardShortcut("d", modifiers: [.command, .shift])
             .disabled(selectedConnection == nil)
 
-            Button("Delete Connection") {
+            Button("Delete Connection...") {
                 if let connection = selectedConnection {
-                    deleteConnection?(connection)
+                    connectionCommands?.send(.delete(connection))
                 }
             }
             .keyboardShortcut(.delete, modifiers: .command)
@@ -72,23 +63,23 @@ struct MQTeeCommands: Commands {
 
         CommandGroup(replacing: .importExport) {
             Button("Import Connections...") {
-                importConnections?()
+                connectionCommands?.send(.importConnections)
             }
             .keyboardShortcut("i", modifiers: [.command, .shift])
-            .disabled(importConnections == nil)
+            .disabled(connectionCommands == nil)
 
             Button("Export All Connections...") {
-                exportConnections?()
+                connectionCommands?.send(.exportConnections)
             }
             .keyboardShortcut("e", modifiers: [.command, .shift])
-            .disabled(exportConnections == nil)
+            .disabled(connectionCommands == nil)
 
             Divider()
 
             Button("Reset All Data...") {
-                resetAllData?()
+                connectionCommands?.send(.resetAllData)
             }
-            .disabled(resetAllData == nil)
+            .disabled(connectionCommands == nil)
         }
 
         CommandGroup(after: .pasteboard) {
@@ -144,7 +135,7 @@ struct MQTeeCommands: Commands {
                 activeSession?.triggerPublish = true
             }
             .keyboardShortcut(.return, modifiers: .command)
-            .disabled(activeSession == nil || (showPublishPanel?.wrappedValue != true && activeSession?.showPublishPopover != true))
+            .disabled(activeSession?.isConnected != true || (showPublishPanel?.wrappedValue != true && activeSession?.showPublishPopover != true))
 
             Button("Prettify Payload") {
                 activeSession?.triggerPrettify = true
@@ -158,13 +149,13 @@ struct MQTeeCommands: Commands {
                 activeSession?.disconnect()
             }
             .keyboardShortcut("d", modifiers: .command)
-            .disabled(activeSession == nil)
+            .disabled(activeSession.map { !($0.isConnected || $0.isConnecting || $0.isReconnecting) } ?? true)
 
             Button("Reconnect") {
                 activeSession?.reconnect()
             }
             .keyboardShortcut("r", modifiers: .command)
-            .disabled(activeSession == nil || activeSession?.isConnected != true)
+            .disabled(activeSession == nil || activeSession?.isConnecting == true)
 
             Divider()
 
@@ -178,9 +169,9 @@ struct MQTeeCommands: Commands {
         #if DEBUG
         CommandMenu("Debug") {
             Button("Reset & Add Sample Brokers") {
-                resetAndAddSampleBrokers?()
+                connectionCommands?.send(.resetAndAddSampleBrokers)
             }
-            .disabled(resetAndAddSampleBrokers == nil)
+            .disabled(connectionCommands == nil)
         }
         #endif
 

@@ -103,25 +103,21 @@ extension ConnectionEditorView {
 
     var subscriptionSection: some View {
         Section {
-            Toggle("Auto-subscribe (# + $SYS/#)", isOn: $autoSubscribe)
+            Toggle("Auto-subscribe (# + $SYS/#)", isOn: Binding(
+                get: { autoSubscribe },
+                set: { newValue in
+                    autoSubscribe = newValue
+                    autoSubscribeChosen = true
+                }
+            ))
         } header: {
             Text("Subscription")
         } footer: {
             Text("Subscribes to all topics on connect. Not recommended on public brokers — high message volume may drain device resources.")
         }
         .onChange(of: host) { _, newHost in
-            let trimmed = newHost.trimmingCharacters(in: .whitespaces).lowercased()
-            let isLocal = trimmed.hasPrefix("192.") ||
-                          trimmed.hasPrefix("10.") ||
-                          trimmed.hasPrefix("172.") ||
-                          trimmed == "localhost" ||
-                          trimmed == "127.0.0.1" ||
-                          trimmed == "::1"
-            if isLocal {
-                autoSubscribe = true
-            } else {
-                autoSubscribe = false
-            }
+            guard !autoSubscribeChosen else { return }
+            autoSubscribe = Connection.isLocalNetworkHost(newHost)
         }
     }
 

@@ -34,8 +34,27 @@ struct PendingCountOverlay: View {
             .buttonStyle(.glassProminent)
             .controlSize(.small)
             .padding(.bottom, 12)
+            #if !os(macOS)
+            .padding(.top, 8)
+            #endif
             .transition(.move(edge: .bottom).combined(with: .opacity))
         }
+    }
+}
+
+extension View {
+    /// Places the pending-messages buttons at the bottom of a message list. On macOS they float over the rows; on
+    /// iOS they sit in a bar the list is inset by, so they never cover a row's text on a short list pane.
+    func pendingMessagesBar(@ViewBuilder _ bar: () -> some View) -> some View {
+        #if os(macOS)
+        overlay(alignment: .bottom, content: bar)
+        #else
+        safeAreaInset(edge: .bottom, spacing: 0) {
+            bar()
+                .frame(maxWidth: .infinity)
+                .background(.background)
+        }
+        #endif
     }
 }
 

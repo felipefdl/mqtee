@@ -1,4 +1,5 @@
 import Foundation
+import MQTeeCore
 
 // MARK: - MQTT Service Protocol
 
@@ -16,6 +17,8 @@ import Foundation
 
 // MARK: - MQTT Service
 
+/// Main-actor service; only `onEvent`, which Rust calls on its own threads, is nonisolated.
+@MainActor
 final class MQTTService: MqttEventHandler {
     weak var delegate: MQTTServiceDelegate?
 

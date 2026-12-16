@@ -16,11 +16,14 @@ struct TreeView: View {
     @State var selectedMessage: MQTTMessage?
     @State var autoScroll: Bool = true
     #if !os(macOS)
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @State private var showSidebar: Bool = true
-    @State private var publishSplitRatio: CGFloat = 0.5
-    @State private var publishDragStartRatio: CGFloat = 0.5
-    @State private var publishColumnHeight: CGFloat = 0
+    @Environment(\.horizontalSizeClass) var horizontalSizeClass
+    @Environment(\.displayScale) var displayScale
+    @State var showSidebar: Bool = true
+    @State var publishSplitRatio: CGFloat = 0.5
+    @State var publishDragStartRatio: CGFloat = 0.5
+    @State var publishColumnHeight: CGFloat = 0
+    /// Size the session layout has: its width decides how many columns fit.
+    @State var layoutSize: CGSize = .zero
     #endif
 
     var body: some View {
@@ -52,16 +55,16 @@ struct TreeView: View {
         } detail: {
             HSplitView {
                 messageListPanel
-                    .frame(minWidth: 250, idealWidth: 300, maxWidth: 420)
+                    .frame(minWidth: 220, idealWidth: 300, maxWidth: 420)
                 VSplitView {
                     payloadDetailPanel
-                        .frame(minWidth: 200, idealWidth: 300)
+                        .frame(minWidth: 300, idealWidth: 520)
                         .layoutPriority(1)
                     if showPublishPanel {
                         PublishPanelContent(session: session, isPinned: true) {
                             showPublishPanel = false
                         }
-                        .frame(minHeight: 325, idealHeight: 325)
+                        .frame(minHeight: 240, idealHeight: 325)
                     }
                 }
             }
@@ -70,103 +73,9 @@ struct TreeView: View {
         .focusedSceneValue(\.selectedTopicNode, selectedNode)
         .focusedSceneValue(\.selectedMessage, selectedMessage)
         #else
-        if horizontalSizeClass == .compact {
-            compactContent
-        } else {
-            regularContent
-        }
+        adaptiveContent
         #endif
     }
-
-    #if !os(macOS)
-    private var compactContent: some View {
-        topicTreeSidebar(onCompactNavigate: { node in selectedNode = node })
-            .navigationDestination(item: $selectedNode) { node in
-                MessageDetailView(node: node, session: session, showAllDescendants: showAllDescendants, folder: folder)
-            }
-    }
-
-    private var regularContent: some View {
-        HStack(spacing: 0) {
-            if showSidebar {
-                topicTreeSidebar()
-                    .containerRelativeFrame(.horizontal) { width, _ in min(max(width * 0.27, 260), 360) }
-                Divider()
-            }
-            messageListPanel
-                .containerRelativeFrame(.horizontal) { width, _ in min(max(width * 0.3, 280), 420) }
-            Divider()
-            Color.clear
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .onGeometryChange(for: CGFloat.self) { proxy in
-                    proxy.size.height
-                } action: { newHeight in
-                    if abs(newHeight - publishColumnHeight) > 1 {
-                        publishColumnHeight = newHeight
-                    }
-                }
-                .overlay {
-                    if showPublishPanel {
-                        let available = max(publishColumnHeight - 12, 200)
-                        let detailHeight = min(max(80, available * publishSplitRatio), available - 120)
-                        let panelHeight = available - detailHeight
-                        VStack(spacing: 0) {
-                            payloadDetailPanel
-                                .frame(height: detailHeight)
-                            publishResizableDivider
-                            PublishPanelContent(session: session, isPinned: true) {
-                                showPublishPanel = false
-                            }
-                            .frame(height: panelHeight)
-                        }
-                    } else {
-                        payloadDetailPanel
-                    }
-                }
-        }
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button {
-                    withAnimation { showSidebar.toggle() }
-                } label: {
-                    Label("Toggle Sidebar", systemImage: "sidebar.left").labelStyle(.iconOnly)
-                }
-            }
-        }
-    }
-
-    private var publishResizableDivider: some View {
-        Rectangle()
-            .fill(.clear)
-            .frame(height: 12)
-            .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
-            .overlay(alignment: .top) {
-                LinearGradient(
-                    colors: [.black.opacity(0.1), .clear],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .frame(height: 4)
-                .allowsHitTesting(false)
-            }
-            .overlay {
-                Capsule()
-                    .fill(.quaternary)
-                    .frame(width: 36, height: 4)
-            }
-            .gesture(
-                DragGesture(coordinateSpace: .global)
-                    .onChanged { value in
-                        let newRatio = publishDragStartRatio + value.translation.height / publishColumnHeight
-                        publishSplitRatio = min(max(newRatio, 0.15), 0.85)
-                    }
-                    .onEnded { _ in
-                        publishDragStartRatio = publishSplitRatio
-                    }
-            )
-    }
-    #endif
 
     func topicTreeSidebar(onCompactNavigate: ((TopicNode) -> Void)? = nil) -> some View {
         VStack(spacing: 0) {
@@ -224,6 +133,7 @@ private struct SubscriptionListContent: View {
                     SubscriptionRow(subscription: subscription) {
                         session.unsubscribe(from: subscription.id)
                     }
+                    .columnListRowInsets(.trailing)
                     .contextMenu {
                         Button("Copy Topic", systemImage: "doc.on.doc") {
                             MessageExportService.copyToClipboard(subscription.topic)

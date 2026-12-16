@@ -1,10 +1,11 @@
 import XCTest
 @testable import MQTee
 
-final class MessageExportPerformanceTests: XCTestCase {
+nonisolated final class MessageExportPerformanceTests: XCTestCase {
 
     // MARK: - JSON export
 
+    @MainActor
     func testExportJSON_100() {
         let messages = BenchmarkHelpers.makeBatchMessages(count: 100, uniqueTopics: 20)
 
@@ -13,6 +14,7 @@ final class MessageExportPerformanceTests: XCTestCase {
         }
     }
 
+    @MainActor
     func testExportJSON_1000() {
         let messages = BenchmarkHelpers.makeBatchMessages(count: 1000, uniqueTopics: 50)
 
@@ -21,6 +23,7 @@ final class MessageExportPerformanceTests: XCTestCase {
         }
     }
 
+    @MainActor
     func testExportJSON_5000() {
         let messages = BenchmarkHelpers.makeBatchMessages(count: 5000, uniqueTopics: 100)
 
@@ -31,6 +34,7 @@ final class MessageExportPerformanceTests: XCTestCase {
 
     // MARK: - CSV export
 
+    @MainActor
     func testExportCSV_100() {
         let messages = BenchmarkHelpers.makeBatchMessages(count: 100, uniqueTopics: 20)
 
@@ -39,6 +43,7 @@ final class MessageExportPerformanceTests: XCTestCase {
         }
     }
 
+    @MainActor
     func testExportCSV_1000() {
         let messages = BenchmarkHelpers.makeBatchMessages(count: 1000, uniqueTopics: 50)
 
@@ -47,6 +52,7 @@ final class MessageExportPerformanceTests: XCTestCase {
         }
     }
 
+    @MainActor
     func testExportCSV_5000() {
         let messages = BenchmarkHelpers.makeBatchMessages(count: 5000, uniqueTopics: 100)
 
@@ -57,6 +63,7 @@ final class MessageExportPerformanceTests: XCTestCase {
 
     // MARK: - Markdown export
 
+    @MainActor
     func testExportMarkdown_100() {
         let messages = BenchmarkHelpers.makeBatchMessages(count: 100, uniqueTopics: 20)
 
@@ -65,6 +72,7 @@ final class MessageExportPerformanceTests: XCTestCase {
         }
     }
 
+    @MainActor
     func testExportMarkdown_1000() {
         let messages = BenchmarkHelpers.makeBatchMessages(count: 1000, uniqueTopics: 50)
 
@@ -75,6 +83,7 @@ final class MessageExportPerformanceTests: XCTestCase {
 
     // MARK: - JSON export with MQTT 5 properties
 
+    @MainActor
     func testExportJSON_WithV5Properties_500() {
         let messages = BenchmarkHelpers.makeBatchMessages(count: 500, uniqueTopics: 50, withV5: true)
 

@@ -49,6 +49,8 @@ struct ConnectionEditorView: View {
 
     // Auto-Subscribe
     @State var autoSubscribe: Bool = false
+    /// Set once the user flips the toggle or edits a saved connection; the host no longer drives it then.
+    @State var autoSubscribeChosen: Bool = false
 
     // Test Connection
     @State var testStatus: ConnectionTestStatus = .idle
@@ -61,9 +63,13 @@ struct ConnectionEditorView: View {
 
     let keychain = KeychainService.shared
 
-    init(store: ConnectionStore, existingConnection: Connection? = nil) {
+    /// Called with a newly added connection after it is saved, so the caller can select it.
+    let onCreate: (Connection) -> Void
+
+    init(store: ConnectionStore, existingConnection: Connection? = nil, onCreate: @escaping (Connection) -> Void = { _ in }) {
         self.store = store
         self.existingConnection = existingConnection
+        self.onCreate = onCreate
 
         if let connection = existingConnection {
             _name = State(initialValue: connection.name)
@@ -86,6 +92,7 @@ struct ConnectionEditorView: View {
             _lastWillRetain = State(initialValue: connection.lastWill.retain)
             _persistSession = State(initialValue: connection.persistSession)
             _autoSubscribe = State(initialValue: connection.autoSubscribe)
+            _autoSubscribeChosen = State(initialValue: true)
 
             // Load credentials from Keychain
             if let credentials = try? KeychainService.shared.loadCredentials(for: connection.id) {

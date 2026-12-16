@@ -2,12 +2,13 @@ import XCTest
 import SwiftUI
 @testable import MQTee
 
-final class JSONHighlighterPerformanceTests: XCTestCase {
+nonisolated final class JSONHighlighterPerformanceTests: XCTestCase {
 
     private let theme = SyntaxTheme(colorScheme: .dark)
 
     // MARK: - Small payloads
 
+    @MainActor
     func testHighlight_100Bytes() {
         let json = BenchmarkHelpers.makeJSONString(approximateBytes: 100)
 
@@ -20,6 +21,7 @@ final class JSONHighlighterPerformanceTests: XCTestCase {
 
     // MARK: - Medium payloads
 
+    @MainActor
     func testHighlight_1KB() {
         let json = BenchmarkHelpers.makeJSONString(approximateBytes: 1_000)
 
@@ -32,6 +34,7 @@ final class JSONHighlighterPerformanceTests: XCTestCase {
 
     // MARK: - Large payloads
 
+    @MainActor
     func testHighlight_10KB() {
         let json = BenchmarkHelpers.makeJSONString(approximateBytes: 10_000)
 
@@ -42,6 +45,7 @@ final class JSONHighlighterPerformanceTests: XCTestCase {
         }
     }
 
+    @MainActor
     func testHighlight_50KB() {
         let json = BenchmarkHelpers.makeJSONString(approximateBytes: 50_000)
 
@@ -54,6 +58,7 @@ final class JSONHighlighterPerformanceTests: XCTestCase {
 
     // MARK: - Guard path (over 100KB)
 
+    @MainActor
     func testHighlight_Over100KB() {
         let json = BenchmarkHelpers.makeJSONString(approximateBytes: 110_000)
 

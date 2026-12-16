@@ -18,6 +18,13 @@ struct SubscriptionBar: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     #endif
 
+    /// Touch targets need more room between the options button, the field, and Subscribe than a pointer does.
+    #if os(macOS)
+    private static let controlSpacing: CGFloat = 6
+    #else
+    private static let controlSpacing: CGFloat = 12
+    #endif
+
     var body: some View {
         VStack(spacing: 0) {
             if let toast = subscriptionToast {
@@ -31,7 +38,7 @@ struct SubscriptionBar: View {
             }
 
             GlassEffectContainer(spacing: 4) {
-                HStack(spacing: 6) {
+                HStack(spacing: Self.controlSpacing) {
                     Button {
                         showSubscriptionConfig.toggle()
                     } label: {
@@ -117,12 +124,14 @@ struct SubscriptionBar: View {
 
                 GridRow {
                     Text("No Local")
+                        .foregroundStyle(.secondary)
                     Toggle("No Local", isOn: $noLocal)
                         .labelsHidden()
                 }
 
                 GridRow {
                     Text("Retain As Published")
+                        .foregroundStyle(.secondary)
                     Toggle("Retain As Published", isOn: $retainAsPublished)
                         .labelsHidden()
                 }
@@ -143,7 +152,7 @@ struct SubscriptionBar: View {
         }
         .padding()
         #if os(macOS)
-        .frame(width: 300)
+        .frame(width: 360)
         #else
         .frame(maxWidth: 340)
         #endif

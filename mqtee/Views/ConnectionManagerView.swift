@@ -42,10 +42,24 @@ struct ConnectionManagerView: View {
     @State var showingSettings = false
     #if os(macOS)
     @State var showingResetSheet = false
+    @State private var commands = ConnectionCommands()
     #endif
+    @State var connectionPendingDeletion: Connection?
 
     @State var connectingToConnection: Connection?
     @Environment(\.scenePhase) private var scenePhase
+    #if !os(macOS)
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    #endif
+
+    /// A compact width collapses the split view to the sidebar alone (iPhone, folded iPhone Duo, narrow iPad window).
+    private var isSidebarCollapsed: Bool {
+        #if os(macOS)
+        false
+        #else
+        horizontalSizeClass != .regular
+        #endif
+    }
 
     #if DEBUG
     static var isScreenshotMode: Bool {
@@ -61,7 +75,7 @@ struct ConnectionManagerView: View {
     #endif
 
     var body: some View {
-        rootContent
+        deleteConfirmation(rootContent)
             .task {
                 if Self.isScreenshotMode {
                     await loadScreenshotData()
@@ -78,7 +92,7 @@ struct ConnectionManagerView: View {
                 }
             }
             .sheet(isPresented: $showingNewConnection) {
-                ConnectionEditorView(store: store)
+                ConnectionEditorView(store: store) { selectedConnectionId = $0.id }
             }
             #if !os(macOS)
             .sheet(isPresented: $showingSettings) {
@@ -131,22 +145,20 @@ struct ConnectionManagerView: View {
                 Text(importError ?? "")
             }
             #if os(macOS)
-            .focusedSceneValue(\.importConnections, importConnections)
-            .focusedSceneValue(\.exportConnections, exportConnections)
-            .focusedSceneValue(\.resetAllData) { showingResetSheet = true }
-            #if DEBUG
-            .focusedSceneValue(\.resetAndAddSampleBrokers) {
-                resetAndAddSampleBrokers()
+            .focusedSceneValue(\.connectionCommands, commands)
+            .onChange(of: commands.pending) { _, request in
+                guard let request else { return }
+                commands.pending = nil
+                perform(request)
             }
-            #endif
             #endif
     }
 
     private var rootContent: some View {
         Group {
             if let session = activeSession {
+                #if os(macOS)
                 SessionView(session: session, folder: folderForSession(session), onBack: handleBack)
-                    #if os(macOS)
                     .toolbar {
                         ToolbarItem(placement: .navigation) {
                             Button(action: handleBack) {
@@ -154,29 +166,20 @@ struct ConnectionManagerView: View {
                             }
                             .popover(isPresented: $showDisconnectConfirmation, arrowEdge: .bottom) {
                                 DisconnectPopover(connectionName: session.connection.name) {
-                                    let id = session.connection.id
-                                    ActiveConnectionTracker.shared.release(id)
-                                    session.cleanup()
-                                    activeSession = nil
+                                    endSession(session)
                                 }
                             }
                         }
                     }
-                    #else
-                    .confirmationDialog(
-                        "Disconnect from \(session.connection.name)?",
-                        isPresented: $showDisconnectConfirmation,
-                        titleVisibility: .visible
-                    ) {
-                        Button("Disconnect", role: .destructive) {
-                            let id = session.connection.id
-                            ActiveConnectionTracker.shared.release(id)
-                            session.cleanup()
-                            activeSession = nil
-                        }
-                        Button("Cancel", role: .cancel) {}
-                    }
-                    #endif
+                #else
+                SessionView(
+                    session: session,
+                    folder: folderForSession(session),
+                    onBack: handleBack,
+                    isConfirmingDisconnect: $showDisconnectConfirmation,
+                    onConfirmDisconnect: { endSession(session) }
+                )
+                #endif
             } else {
                 connectionManagerContent
             }
@@ -185,6 +188,7 @@ struct ConnectionManagerView: View {
             ConnectingSheet(
                 connectionName: connection.name,
                 connectionId: connection.id,
+                lastError: activeSession?.connectionError,
                 onCancel: {
                     ActiveConnectionTracker.shared.release(connection.id)
                     activeSession?.cleanup()
@@ -196,67 +200,78 @@ struct ConnectionManagerView: View {
         }
         .navigationTitle(activeSession?.connection.name ?? "MQTee")
         #if os(macOS)
-        .frame(minWidth: 1250)
         .focusedSceneValue(\.selectedConnection, activeSession == nil ? selectedConnection : nil)
         .focusedSceneValue(\.activeSession, activeSession)
-        .focusedSceneValue(\.connectToConnection, connectTo)
-        .focusedSceneValue(\.editConnection) { connection in
-            connectionToEdit = connection
-        }
-        .focusedSceneValue(\.deleteConnection) { [self] connection in
-            if selectedConnectionId == connection.id {
-                selectedConnectionId = nil
+        #endif
+    }
+
+    @ViewBuilder
+    private var connectionManagerContent: some View {
+        #if os(macOS)
+        splitView
+        #else
+        if isSidebarCollapsed {
+            // Collapsed to a stack: a row pushes its detail.
+            splitView
+        } else {
+            // Side by side at every regular width. The split view lays the list over a dimmed detail below about
+            // 700pt (the 669pt unfolded iPhone Duo in portrait), whatever its style, visibility, or column widths.
+            HStack(spacing: 0) {
+                NavigationStack { sidebarColumn }
+                    // Wide enough for a full "user@host:port" subtitle beside the row icon.
+                    .frame(width: 300)
+                Divider()
+                    .ignoresSafeArea()
+                NavigationStack { detailColumn }
+                    .frame(maxWidth: .infinity)
             }
-            store.deleteConnection(connection)
-        }
-        .focusedSceneValue(\.duplicateConnection) { connection in
-            let duplicate = store.duplicateConnection(connection)
-            selectedConnectionId = duplicate.id
         }
         #endif
     }
 
-    private var connectionManagerContent: some View {
+    private var splitView: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
-            // Sidebar - Connection list
-            ConnectionSidebarView(
-                store: store,
-                selectedConnectionId: $selectedConnectionId,
+            sidebarColumn
+                #if os(macOS)
+                .navigationSplitViewColumnWidth(min: 220, ideal: 280, max: 360)
+                #endif
+        } detail: {
+            detailColumn
+        }
+    }
+
+    private var sidebarColumn: some View {
+        ConnectionSidebarView(
+            store: store,
+            selectedConnectionId: $selectedConnectionId,
+            onConnect: connectTo,
+            onEdit: { connectionToEdit = $0 },
+            onExportConnection: exportSingleConnection,
+            onNewConnection: { showingNewConnection = true },
+            onImport: importConnections,
+            onExport: exportConnections,
+            onShowSettings: { showingSettings = true },
+            onDelete: { connectionPendingDeletion = $0 },
+            isCollapsed: isSidebarCollapsed
+        )
+    }
+
+    @ViewBuilder
+    private var detailColumn: some View {
+        if let connection = selectedConnection {
+            ConnectionDetailView(
+                connection: connection,
                 onConnect: connectTo,
-                onEdit: { connectionToEdit = $0 },
-                onExportConnection: exportSingleConnection,
+                onEdit: { connectionToEdit = $0 }
+            )
+        } else {
+            WelcomeView(
                 onNewConnection: { showingNewConnection = true },
                 onImport: importConnections,
                 onExport: exportConnections,
-                onShowSettings: { showingSettings = true }
+                exportDisabled: store.connections.isEmpty
             )
-            .navigationSplitViewColumnWidth(min: 220, ideal: 280, max: 360)
-        } detail: {
-            // Detail - Welcome or connection detail
-            if let connection = selectedConnection {
-                ConnectionDetailView(
-                    connection: connection,
-                    onConnect: connectTo,
-                    onEdit: { connectionToEdit = $0 }
-                )
-            } else {
-                WelcomeView(
-                    onNewConnection: { showingNewConnection = true },
-                    onImport: importConnections,
-                    onExport: exportConnections,
-                    exportDisabled: store.connections.isEmpty
-                )
-            }
         }
-        #if os(macOS)
-        .onKeyPress(.escape) {
-            if selectedConnectionId != nil {
-                selectedConnectionId = nil
-                return .handled
-            }
-            return .ignored
-        }
-        #endif
     }
 
     #if !os(macOS)

@@ -26,4 +26,20 @@ struct SessionRetentionTests {
         #expect(session.topicTree.root.totalMessageCount == 3)
         #expect(node.receivedCount == 14)
     }
+
+    @Test("clearing a topic's own messages keeps its children's; clearing with descendants removes both")
+    func clearTopicScopes() {
+        let session = session(maxMessages: 100)
+        session.receiveMessages([
+            MQTTMessage(topic: "a", payloadString: "own"),
+            MQTTMessage(topic: "a/b", payloadString: "child"),
+            MQTTMessage(topic: "ab", payloadString: "sibling"),
+        ])
+
+        session.clearMessagesForTopic("a", includeDescendants: false)
+        #expect(session.messages.map(\.topic) == ["a/b", "ab"])
+
+        session.clearMessagesForTopic("a", includeDescendants: true)
+        #expect(session.messages.map(\.topic) == ["ab"])
+    }
 }

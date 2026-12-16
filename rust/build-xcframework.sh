@@ -7,8 +7,12 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 RUST_DIR="$SCRIPT_DIR"
+# MQTeeCore is a local Swift package: Package.swift and the generated bindings are committed,
+# the XCFramework is build output.
 OUTPUT_DIR="$PROJECT_DIR/MQTeeCore"
 XCFRAMEWORK_DIR="$OUTPUT_DIR/mqtee_core.xcframework"
+BINDINGS_DIR="$OUTPUT_DIR/Sources/MQTeeCore"
+GENERATED_DIR="$OUTPUT_DIR/generated"
 MACOS_ONLY="${MACOS_ONLY:-0}"
 
 echo "=== MQTee Core Rust Library Builder ==="
@@ -75,7 +79,7 @@ if [ "$MACOS_ONLY" != "1" ]; then
 fi
 
 # Create output directories
-mkdir -p "$OUTPUT_DIR/Sources"
+mkdir -p "$BINDINGS_DIR"
 mkdir -p "$OUTPUT_DIR/Headers"
 
 # Create macOS library (universal or arm64-only)
@@ -107,15 +111,17 @@ fi
 # Generate Swift bindings using uniffi-bindgen
 echo ""
 echo "Generating Swift bindings..."
+rm -rf "$GENERATED_DIR"
 cargo run --bin uniffi-bindgen generate \
     target/aarch64-apple-darwin/release/libmqtee_core.a \
     --language swift \
-    --out-dir "$OUTPUT_DIR/Sources"
+    --out-dir "$GENERATED_DIR"
 
-# Move the FFI header to Headers directory
-if [ -f "$OUTPUT_DIR/Sources/mqtee_coreFFI.h" ]; then
-    mv "$OUTPUT_DIR/Sources/mqtee_coreFFI.h" "$OUTPUT_DIR/Headers/"
-fi
+# Swift bindings go to the package's MQTeeCore target; the FFI header goes into the XCFramework.
+# uniffi's own modulemap is replaced by the one below.
+mv "$GENERATED_DIR/mqtee_core.swift" "$BINDINGS_DIR/mqtee_core.swift"
+mv "$GENERATED_DIR/mqtee_coreFFI.h" "$OUTPUT_DIR/Headers/"
+rm -rf "$GENERATED_DIR"
 
 # Create module map
 cat > "$OUTPUT_DIR/Headers/module.modulemap" << 'EOF'
@@ -154,7 +160,7 @@ if [ "$MACOS_ONLY" != "1" ]; then
     echo "Generating license bundle..."
     mkdir -p "$PROJECT_DIR/mqtee/Resources"
     if command -v cargo-bundle-licenses &> /dev/null || cargo bundle-licenses --help &> /dev/null; then
-        cargo bundle-licenses --format json --output "$PROJECT_DIR/mqtee/Resources/licenses.json"
+        "$SCRIPT_DIR/generate-licenses.sh"
     else
         echo "Warning: cargo-bundle-licenses not installed; skipping license bundle."
     fi
@@ -165,7 +171,7 @@ echo "=== Build Complete ==="
 echo ""
 echo "Output files:"
 echo "  XCFramework:   $XCFRAMEWORK_DIR"
-echo "  Swift sources: $OUTPUT_DIR/Sources/mqtee_core.swift"
+echo "  Swift sources: $BINDINGS_DIR/mqtee_core.swift"
 echo ""
 echo "XCFramework contents:"
 ls -la "$XCFRAMEWORK_DIR/"

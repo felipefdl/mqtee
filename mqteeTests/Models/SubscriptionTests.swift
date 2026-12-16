@@ -77,3 +77,23 @@ struct RetainHandlingTests {
         #expect(RetainHandling.allCases.count == 3)
     }
 }
+
+@Suite("Subscription.logDetails")
+@MainActor
+struct SubscriptionLogDetailsTests {
+    private let subscription = Subscription(
+        topic: "a/#", qos: .atLeastOnce, noLocal: true, retainAsPublished: true, retainHandling: .doNotSend
+    )
+
+    @Test("MQTT 5 lists the options that differ from their defaults")
+    func v5ListsOptions() {
+        #expect(subscription.logDetails(mqttVersion: .v5)
+            == "QoS: 1, No Local, Retain As Published, Retain Handling: Do not send")
+        #expect(Subscription(topic: "a").logDetails(mqttVersion: .v5) == "QoS: 0")
+    }
+
+    @Test("MQTT 3.1.1 has no subscription options to list")
+    func v311OmitsOptions() {
+        #expect(subscription.logDetails(mqttVersion: .v311) == "QoS: 1")
+    }
+}

@@ -9,7 +9,7 @@ extension MockData {
                 timestamp: referenceDate.addingTimeInterval(-120),
                 level: .info,
                 category: .connection,
-                message: "Connected to homeassistant.local:1883",
+                message: "Connected to home.example.com:1883",
                 details: "Client ID: mqtee-ha-001, MQTT 3.1.1",
                 connectionId: connectionId
             ),

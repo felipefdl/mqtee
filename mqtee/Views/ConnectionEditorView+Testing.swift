@@ -3,6 +3,7 @@
 //  mqtee
 //
 
+import MQTeeCore
 import os
 import SwiftUI
 

@@ -131,11 +131,11 @@ extension SessionStore {
         ensureSubscriptionTopicsInTree()
     }
 
-    func clearMessagesForTopic(_ topic: String) {
+    func clearMessagesForTopic(_ topic: String, includeDescendants: Bool) {
         flushMessageBuffer()
         invalidateMessageCache()
         removeMessages { message in
-            message.topic == topic || message.topic.hasPrefix(topic + "/")
+            message.topic == topic || (includeDescendants && message.topic.hasPrefix(topic + "/"))
         }
     }
 

@@ -30,15 +30,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             object: nil,
             queue: .main
         ) { [weak self] notification in
+            // Notification is not Sendable; hand only the window (main-actor, Sendable) to the main actor.
+            guard let window = notification.object as? NSWindow else { return }
             MainActor.assumeIsolated {
-                self?.handleWindowDidBecomeKey(notification)
+                self?.handleWindowDidBecomeKey(window)
             }
         }
     }
 
-    private func handleWindowDidBecomeKey(_ notification: Notification) {
-        guard let window = notification.object as? NSWindow,
-              isMainWindow(window) else { return }
+    private func handleWindowDidBecomeKey(_ window: NSWindow) {
+        guard isMainWindow(window) else { return }
 
         window.tabbingIdentifier = mainTabbingIdentifier
 

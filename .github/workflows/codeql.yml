@@ -7,7 +7,7 @@
 # Toolchain + Rust XCFramework run BEFORE CodeQL init so brew/cargo are not under the
 # Swift tracer. Only xcodebuild runs after init (traced extraction).
 #
-# Action majors (checked 2026-07-24):
+# Action majors (checked 2026-12-15):
 #   actions/checkout@v7
 #   github/codeql-action@v4
 #   dtolnay/rust-toolchain@stable
@@ -51,8 +51,8 @@ jobs:
             os: ubuntu-latest
           - language: swift
             build-mode: manual
-            # Apple Silicon only. macos-latest can land on Intel; MACOS_ONLY builds aarch64.
-            os: macos-26
+            # Xcode 27 image (Apple Silicon, macOS 27). MACOS_ONLY builds aarch64.
+            os: xcode-27
 
     steps:
       - name: Checkout
@@ -88,7 +88,7 @@ jobs:
       # Only the Swift app build is traced for extraction.
       # Do NOT wrap xcodebuild in `arch -arm64` (breaks CodeQL process tracing).
       # Use generic destination + ARCHS=arm64: under the tracer, "My Mac" may only
-      # list x86_64 even on macos-26-arm64 runners.
+      # list x86_64 even on Apple Silicon runners.
       - name: Build Swift app (macOS)
         if: matrix.language == 'swift'
         run: |

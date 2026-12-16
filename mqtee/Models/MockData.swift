@@ -39,7 +39,7 @@ enum MockData {
         Connection(
             id: connHomeAssistantId,
             name: "Home Assistant",
-            host: "homeassistant.local",
+            host: "home.example.com",
             port: 1883,
             folderId: folderHomeId,
             mqttVersion: .v311,
@@ -53,7 +53,7 @@ enum MockData {
         Connection(
             id: connZigbee2MQTTId,
             name: "Zigbee2MQTT",
-            host: "homeassistant.local",
+            host: "home.example.com",
             port: 1883,
             folderId: folderHomeId,
             mqttVersion: .v311,
@@ -84,7 +84,7 @@ enum MockData {
         Connection(
             id: connFactoryId,
             name: "Factory Floor",
-            host: "mqtt.factory.internal",
+            host: "factory.example.com",
             port: 8883,
             folderId: folderProdId,
             mqttVersion: .v5,
@@ -131,8 +131,8 @@ enum MockData {
         ),
         Connection(
             id: connTestBrokerId,
-            name: "Public Test Broker",
-            host: "broker.hivemq.com",
+            name: "Test Broker",
+            host: "test.example.com",
             port: 1883,
             mqttVersion: .v311,
             clientId: "mqtee-test",

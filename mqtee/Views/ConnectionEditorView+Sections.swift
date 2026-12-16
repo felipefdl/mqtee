@@ -134,7 +134,7 @@ extension ConnectionEditorView {
 
     var sessionSection: some View {
         Section {
-            Toggle("Clean Session", isOn: $cleanSession)
+            Toggle(mqttVersion == .v5 ? "Clean Start" : "Clean Session", isOn: $cleanSession)
 
             LabeledContent("Keep Alive") {
                 HStack {

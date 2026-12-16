@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// Edits the publish tab's MQTT 5 properties on a draft: Apply writes them back, Cancel discards the edits.
 struct Mqtt5PropertiesSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Binding var mqttContentType: String
@@ -9,14 +10,41 @@ struct Mqtt5PropertiesSheet: View {
     @Binding var payloadFormatIndicator: PayloadFormatIndicatorOption
     @Binding var userProperties: [MQTTUserProperty]
 
+    @State private var draftContentType: String
+    @State private var draftResponseTopic: String
+    @State private var draftCorrelationData: String
+    @State private var draftExpiryInterval: String
+    @State private var draftFormatIndicator: PayloadFormatIndicatorOption
+    @State private var draftUserProperties: [MQTTUserProperty]
+
+    init(
+        mqttContentType: Binding<String>,
+        responseTopic: Binding<String>,
+        correlationData: Binding<String>,
+        messageExpiryInterval: Binding<String>,
+        payloadFormatIndicator: Binding<PayloadFormatIndicatorOption>,
+        userProperties: Binding<[MQTTUserProperty]>
+    ) {
+        _mqttContentType = mqttContentType
+        _responseTopic = responseTopic
+        _correlationData = correlationData
+        _messageExpiryInterval = messageExpiryInterval
+        _payloadFormatIndicator = payloadFormatIndicator
+        _userProperties = userProperties
+        _draftContentType = State(initialValue: mqttContentType.wrappedValue)
+        _draftResponseTopic = State(initialValue: responseTopic.wrappedValue)
+        _draftCorrelationData = State(initialValue: correlationData.wrappedValue)
+        _draftExpiryInterval = State(initialValue: messageExpiryInterval.wrappedValue)
+        _draftFormatIndicator = State(initialValue: payloadFormatIndicator.wrappedValue)
+        _draftUserProperties = State(initialValue: userProperties.wrappedValue)
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             HStack {
                 Text("MQTT 5 Properties")
                     .font(.headline)
                 Spacer()
-                Button("Done") { dismiss() }
-                    .buttonStyle(.glass)
             }
             .padding()
 
@@ -24,30 +52,30 @@ struct Mqtt5PropertiesSheet: View {
 
             Form {
                 Section("Publish Properties") {
-                    TextField("Content Type", text: $mqttContentType, prompt: Text("e.g. application/json"))
+                    TextField("Content Type", text: $draftContentType, prompt: Text("e.g. application/json"))
                         .autocorrectionDisabled()
                         #if !os(macOS)
                         .textInputAutocapitalization(.never)
                         #endif
 
-                    TextField("Response Topic", text: $responseTopic, prompt: Text("e.g. reply/topic"))
+                    TextField("Response Topic", text: $draftResponseTopic, prompt: Text("e.g. reply/topic"))
                         .autocorrectionDisabled()
                         #if !os(macOS)
                         .textInputAutocapitalization(.never)
                         #endif
 
-                    TextField("Correlation Data", text: $correlationData, prompt: Text("Hex, e.g. DE AD BE EF"))
+                    TextField("Correlation Data", text: $draftCorrelationData, prompt: Text("Hex, e.g. DE AD BE EF"))
                         .autocorrectionDisabled()
                         #if !os(macOS)
                         .textInputAutocapitalization(.never)
                         #endif
 
-                    TextField("Message Expiry Interval", text: $messageExpiryInterval, prompt: Text("Seconds"))
+                    TextField("Message Expiry Interval", text: $draftExpiryInterval, prompt: Text("Seconds"))
                         #if !os(macOS)
                         .keyboardType(.numberPad)
                         #endif
 
-                    Picker("Payload Format Indicator", selection: $payloadFormatIndicator) {
+                    Picker("Payload Format Indicator", selection: $draftFormatIndicator) {
                         ForEach(PayloadFormatIndicatorOption.allCases, id: \.self) { option in
                             Text(option.localizedName).tag(option)
                         }
@@ -55,20 +83,20 @@ struct Mqtt5PropertiesSheet: View {
                 }
 
                 Section {
-                    ForEach(Array(userProperties.enumerated()), id: \.offset) { index, _ in
+                    ForEach(Array(draftUserProperties.enumerated()), id: \.offset) { index, _ in
                         HStack(spacing: 4) {
-                            TextField("Key", text: $userProperties[index].key)
+                            TextField("Key", text: $draftUserProperties[index].key)
                                 .autocorrectionDisabled()
                                 #if !os(macOS)
                                 .textInputAutocapitalization(.never)
                                 #endif
-                            TextField("Value", text: $userProperties[index].value)
+                            TextField("Value", text: $draftUserProperties[index].value)
                                 .autocorrectionDisabled()
                                 #if !os(macOS)
                                 .textInputAutocapitalization(.never)
                                 #endif
                             Button {
-                                userProperties.remove(at: index)
+                                draftUserProperties.remove(at: index)
                             } label: {
                                 Label("Remove User Property", systemImage: "minus.circle")
                                     .labelStyle(.iconOnly)
@@ -79,7 +107,7 @@ struct Mqtt5PropertiesSheet: View {
                     }
 
                     Button {
-                        userProperties.append(MQTTUserProperty(key: "", value: ""))
+                        draftUserProperties.append(MQTTUserProperty(key: "", value: ""))
                     } label: {
                         Label("Add User Property", systemImage: "plus")
                     }
@@ -88,10 +116,34 @@ struct Mqtt5PropertiesSheet: View {
                 }
             }
             .formStyle(.grouped)
+
+            Divider()
+
+            HStack {
+                Button("Cancel") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Spacer()
+                Button("Apply") {
+                    apply()
+                    dismiss()
+                }
+                .buttonStyle(.glassProminent)
+                .keyboardShortcut(.defaultAction)
+            }
+            .padding()
         }
         #if os(macOS)
         .frame(width: 480, height: 500)
         #endif
+    }
+
+    private func apply() {
+        mqttContentType = draftContentType
+        responseTopic = draftResponseTopic
+        correlationData = draftCorrelationData
+        messageExpiryInterval = draftExpiryInterval
+        payloadFormatIndicator = draftFormatIndicator
+        userProperties = draftUserProperties
     }
 }
 

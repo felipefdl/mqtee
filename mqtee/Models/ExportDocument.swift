@@ -10,7 +10,7 @@ import UniformTypeIdentifiers
 // MARK: - UTType Extension
 
 extension UTType {
-    static let mqteeExport = UTType(exportedAs: "app.mqtee.export", conformingTo: .json)
+    nonisolated static let mqteeExport = UTType(exportedAs: "app.mqtee.export", conformingTo: .json)
 }
 
 // MARK: - Export Document

@@ -1,4 +1,5 @@
 mod commands;
+mod errors;
 mod tls;
 mod v311;
 mod v5;
@@ -16,6 +17,7 @@ use crate::types::{
 };
 
 use self::commands::{close_gracefully, handle_command};
+use self::errors::describe_connection_error;
 use self::v5::{create_v5_client, handle_v5_event};
 use self::v311::{create_v311_client, handle_v311_event};
 
@@ -175,7 +177,7 @@ async fn run_client_loop(
             match result {
               Ok(event) => handle_v311_event(event, &handler, &connected),
               Err(e) => {
-                report_connection_lost(&e.to_string(), &handler, &connected);
+                report_connection_lost(&describe_connection_error(&e), &handler, &connected);
                 inner = None;
               }
             }
@@ -194,7 +196,7 @@ async fn run_client_loop(
             match result {
               Ok(event) => handle_v5_event(event, &handler, &connected),
               Err(e) => {
-                report_connection_lost(&e.to_string(), &handler, &connected);
+                report_connection_lost(&describe_connection_error(&e), &handler, &connected);
                 inner = None;
               }
             }

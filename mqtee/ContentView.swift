@@ -11,7 +11,10 @@ struct ContentView: View {
     var body: some View {
         ConnectionManagerView()
             #if os(macOS)
-            .frame(minWidth: 1250, minHeight: 550)
+            // A session needs its topic sidebar at up to 340pt, the message list at 220pt and the payload and
+            // publish column at 300pt side by side (the publish panel lists its tabs in a menu when that narrow);
+            // a narrower window clips the outer panes.
+            .frame(minWidth: 900, minHeight: 550)
             #endif
             #if DEBUG
             .preferredColorScheme(Self.isScreenshotMode ? .dark : nil)

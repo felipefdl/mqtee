@@ -19,6 +19,7 @@ struct TopicNodeRow: View {
                 nodeLabel(hasChildren: true, count: count)
             }
             .tag(node)
+            .columnListRowInsets(.trailing)
             .onChange(of: selectedNode) { _, newValue in
                 if newValue == node && !node.isExpanded {
                     node.isExpanded = true
@@ -27,6 +28,7 @@ struct TopicNodeRow: View {
         } else {
             nodeLabel(hasChildren: false, count: count)
                 .tag(node)
+                .columnListRowInsets(.trailing)
         }
     }
 
@@ -76,6 +78,7 @@ struct SubscriptionRootNodeRow: View {
                 nodeLabel(hasChildren: true, count: count)
             }
             .tag(node)
+            .columnListRowInsets(.trailing)
             .onChange(of: selectedNode) { _, newValue in
                 if newValue == node && !node.isExpanded {
                     node.isExpanded = true
@@ -84,6 +87,7 @@ struct SubscriptionRootNodeRow: View {
         } else {
             nodeLabel(hasChildren: false, count: count)
                 .tag(node)
+                .columnListRowInsets(.trailing)
         }
     }
 
@@ -147,15 +151,14 @@ func topicNodeContextMenu(node: TopicNode, session: SessionStore) -> some View {
     }
 
     if node.hasChildren && node.totalMessageCount > node.messageCount {
-        let allDescendantMessages = session.messages(for: node.fullPath, includeDescendants: true)
         Menu("Copy All Messages incl. Children (\(node.totalMessageCount))") {
             Button("JSON") {
-                let text = MessageExportService.formatMessagesAsJSON(allDescendantMessages)
-                MessageExportService.copyToClipboard(text)
+                let messages = session.messages(for: node.fullPath, includeDescendants: true)
+                MessageExportService.copyToClipboard(MessageExportService.formatMessagesAsJSON(messages))
             }
             Button("CSV") {
-                let text = MessageExportService.formatMessagesAsCSV(allDescendantMessages)
-                MessageExportService.copyToClipboard(text)
+                let messages = session.messages(for: node.fullPath, includeDescendants: true)
+                MessageExportService.copyToClipboard(MessageExportService.formatMessagesAsCSV(messages))
             }
         }
     }
@@ -165,13 +168,13 @@ func topicNodeContextMenu(node: TopicNode, session: SessionStore) -> some View {
 
         if node.messageCount > 0 {
             Button("Clear Messages", systemImage: "trash") {
-                session.clearMessagesForTopic(node.fullPath)
+                session.clearMessagesForTopic(node.fullPath, includeDescendants: false)
             }
         }
 
         if node.hasChildren && node.totalMessageCount > node.messageCount {
             Button("Clear All Messages incl. Children", systemImage: "trash") {
-                session.clearMessagesForTopic(node.fullPath)
+                session.clearMessagesForTopic(node.fullPath, includeDescendants: true)
             }
         }
     }

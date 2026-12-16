@@ -6,7 +6,7 @@ import UIKit
 // MARK: - Device Client ID
 
 extension MQTTService {
-    static func deviceClientId(for connectionId: UUID) -> String {
+    nonisolated static func deviceClientId(for connectionId: UUID) -> String {
         let key = "\(StorageEnvironment.keyPrefix)deviceClientId.\(connectionId.uuidString)"
         if let stored = UserDefaults.standard.string(forKey: key) {
             return stored
@@ -17,11 +17,11 @@ extension MQTTService {
         return generated
     }
 
-    static func setDeviceClientId(_ clientId: String, for connectionId: UUID) {
+    nonisolated static func setDeviceClientId(_ clientId: String, for connectionId: UUID) {
         UserDefaults.standard.set(clientId, forKey: "\(StorageEnvironment.keyPrefix)deviceClientId.\(connectionId.uuidString)")
     }
 
-    static func removeDeviceClientId(for connectionId: UUID) {
+    nonisolated static func removeDeviceClientId(for connectionId: UUID) {
         UserDefaults.standard.removeObject(forKey: "\(StorageEnvironment.keyPrefix)deviceClientId.\(connectionId.uuidString)")
     }
 

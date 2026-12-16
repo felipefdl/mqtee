@@ -14,7 +14,7 @@ pub(super) fn create_tls_config(config: &ConnectionConfig) -> Result<rumqttc::Tl
   let tls_config = if config.allow_insecure_tls {
     warn!("Insecure TLS mode enabled - certificate verification is disabled");
 
-    let builder = rustls::ClientConfig::builder()
+    let builder = client_config_builder()?
       .dangerous()
       .with_custom_certificate_verifier(Arc::new(InsecureCertVerifier));
     with_client_auth(builder, config)?
@@ -31,20 +31,24 @@ pub(super) fn create_tls_config(config: &ConnectionConfig) -> Result<rumqttc::Tl
       return Err(MqttError::TlsError("No valid certificate found in CA file".to_string()));
     }
 
-    with_client_auth(
-      rustls::ClientConfig::builder().with_root_certificates(root_store),
-      config,
-    )?
+    with_client_auth(client_config_builder()?.with_root_certificates(root_store), config)?
   } else {
     // Default trust comes from the OS (Security.framework): system roots, user and MDM-installed
     // CAs, and Apple's revocation and distrust decisions, updated with the OS instead of the app.
-    let builder = rustls::ClientConfig::builder()
+    let builder = client_config_builder()?
       .with_platform_verifier()
       .map_err(|e| MqttError::TlsError(e.to_string()))?;
     with_client_auth(builder, config)?
   };
 
   Ok(rumqttc::TlsConfiguration::Rustls(Arc::new(tls_config)))
+}
+
+/// Builds on aws-lc-rs named explicitly, with rustls' safe default protocol versions.
+fn client_config_builder() -> Result<rustls::ConfigBuilder<rustls::ClientConfig, rustls::WantsVerifier>, MqttError> {
+  rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::aws_lc_rs::default_provider()))
+    .with_safe_default_protocol_versions()
+    .map_err(|e| MqttError::TlsError(e.to_string()))
 }
 
 fn with_client_auth(

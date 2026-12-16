@@ -46,6 +46,13 @@ fileprivate extension ForeignBytes {
             data: rawBufferPointer.baseAddress?.assumingMemoryBound(to: UInt8.self)
         )
     }
+
+    init(mutableRawBufferPointer: UnsafeMutableRawBufferPointer) {
+        self.init(
+            len: Int32(mutableRawBufferPointer.count),
+            data: mutableRawBufferPointer.baseAddress?.assumingMemoryBound(to: UInt8.self)
+        )
+    }
 }
 
 // Converter for `&[u8]` / `[ByRef] bytes` arguments.
@@ -84,6 +91,21 @@ fileprivate enum FfiConverterByRefBytes: FfiConverter {
 
     static func write(_ value: Data, into buf: inout [UInt8]) {
         fatalError("ByRef bytes cannot be written to a buffer: zero-copy &[u8] is only supported in argument position, not nested in records/options/etc.")
+    }
+}
+
+// Converter for `&mut [u8]` / `[ByMutRef] bytes` arguments.
+//
+// Zero-copy and foreign -> Rust only, like `FfiConverterByRefBytes`, but the
+// buffer is writable: Rust's writes through the pointer land directly in the
+// caller's `Data`. The scope-bound `lower(_:_body:)` takes the `Data` `inout`
+// and runs the full FFI call inside `withUnsafeMutableBytes`, whose pointer is
+// only valid for the closure's duration.
+fileprivate enum FfiConverterByMutRefBytes {
+    static func lower<R>(_ value: inout Data, _ body: (ForeignBytes) throws -> R) rethrows -> R {
+        return try value.withUnsafeMutableBytes { rawBuf in
+            try body(ForeignBytes(mutableRawBufferPointer: rawBuf))
+        }
     }
 }
 
@@ -811,7 +833,7 @@ public func FfiConverterTypeMqttClient_lift(_ handle: UInt64) throws -> MqttClie
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeMqttClient_lower(_ value: MqttClient) -> UInt64 {
+@Sendable public func FfiConverterTypeMqttClient_lower(_ value: MqttClient) -> UInt64 {
     return FfiConverterTypeMqttClient.lower(value)
 }
 
@@ -923,7 +945,7 @@ public func FfiConverterTypeConnectionConfig_lift(_ buf: RustBuffer) throws -> C
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeConnectionConfig_lower(_ value: ConnectionConfig) -> RustBuffer {
+@Sendable public func FfiConverterTypeConnectionConfig_lower(_ value: ConnectionConfig) -> RustBuffer {
     return FfiConverterTypeConnectionConfig.lower(value)
 }
 
@@ -985,7 +1007,7 @@ public func FfiConverterTypeLastWillConfig_lift(_ buf: RustBuffer) throws -> Las
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeLastWillConfig_lower(_ value: LastWillConfig) -> RustBuffer {
+@Sendable public func FfiConverterTypeLastWillConfig_lower(_ value: LastWillConfig) -> RustBuffer {
     return FfiConverterTypeLastWillConfig.lower(value)
 }
 
@@ -1075,7 +1097,7 @@ public func FfiConverterTypeMqttMessage_lift(_ buf: RustBuffer) throws -> MqttMe
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeMqttMessage_lower(_ value: MqttMessage) -> RustBuffer {
+@Sendable public func FfiConverterTypeMqttMessage_lower(_ value: MqttMessage) -> RustBuffer {
     return FfiConverterTypeMqttMessage.lower(value)
 }
 
@@ -1141,7 +1163,7 @@ public func FfiConverterTypeSubscriptionRequest_lift(_ buf: RustBuffer) throws -
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSubscriptionRequest_lower(_ value: SubscriptionRequest) -> RustBuffer {
+@Sendable public func FfiConverterTypeSubscriptionRequest_lower(_ value: SubscriptionRequest) -> RustBuffer {
     return FfiConverterTypeSubscriptionRequest.lower(value)
 }
 
@@ -1195,7 +1217,7 @@ public func FfiConverterTypeUserProperty_lift(_ buf: RustBuffer) throws -> UserP
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeUserProperty_lower(_ value: UserProperty) -> RustBuffer {
+@Sendable public func FfiConverterTypeUserProperty_lower(_ value: UserProperty) -> RustBuffer {
     return FfiConverterTypeUserProperty.lower(value)
 }
 
@@ -1447,7 +1469,7 @@ public func FfiConverterTypeConnectionEvent_lift(_ buf: RustBuffer) throws -> Co
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeConnectionEvent_lower(_ value: ConnectionEvent) -> RustBuffer {
+@Sendable public func FfiConverterTypeConnectionEvent_lower(_ value: ConnectionEvent) -> RustBuffer {
     return FfiConverterTypeConnectionEvent.lower(value)
 }
 
@@ -1559,7 +1581,7 @@ public func FfiConverterTypeMqttError_lift(_ buf: RustBuffer) throws -> MqttErro
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeMqttError_lower(_ value: MqttError) -> RustBuffer {
+@Sendable public func FfiConverterTypeMqttError_lower(_ value: MqttError) -> RustBuffer {
     return FfiConverterTypeMqttError.lower(value)
 }
 
@@ -1624,7 +1646,7 @@ public func FfiConverterTypeMqttVersion_lift(_ buf: RustBuffer) throws -> MqttVe
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeMqttVersion_lower(_ value: MqttVersion) -> RustBuffer {
+@Sendable public func FfiConverterTypeMqttVersion_lower(_ value: MqttVersion) -> RustBuffer {
     return FfiConverterTypeMqttVersion.lower(value)
 }
 
@@ -1697,7 +1719,7 @@ public func FfiConverterTypeQosLevel_lift(_ buf: RustBuffer) throws -> QosLevel 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeQosLevel_lower(_ value: QosLevel) -> RustBuffer {
+@Sendable public func FfiConverterTypeQosLevel_lower(_ value: QosLevel) -> RustBuffer {
     return FfiConverterTypeQosLevel.lower(value)
 }
 
@@ -1740,7 +1762,9 @@ fileprivate struct UniffiCallbackInterfaceMqttEventHandler {
             uniffiOutReturn: UnsafeMutableRawPointer,
             uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let event = event
+
+            let makeCall: @Sendable () throws -> () = {
                 () throws -> () in
                 guard let uniffiObj = try? FfiConverterCallbackInterfaceMqttEventHandler.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -1833,7 +1857,7 @@ public func FfiConverterCallbackInterfaceMqttEventHandler_lift(_ handle: UInt64)
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterCallbackInterfaceMqttEventHandler_lower(_ v: MqttEventHandler) -> UInt64 {
+@Sendable public func FfiConverterCallbackInterfaceMqttEventHandler_lower(_ v: MqttEventHandler) -> UInt64 {
     return FfiConverterCallbackInterfaceMqttEventHandler.lower(v)
 }
 
@@ -2095,37 +2119,37 @@ private enum InitializationResult {
 // the code inside is only computed once.
 private let initializationResult: InitializationResult = {
     // Get the bindings contract version from our ComponentInterface
-    let bindings_contract_version = 30
+    let bindings_contract_version = 33
     // Get the scaffolding contract version by calling the into the dylib
     let scaffolding_contract_version = ffi_mqtee_core_uniffi_contract_version()
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
     }
-    if (uniffi_mqtee_core_checksum_func_init_logging() != 35599) {
+    if (uniffi_mqtee_core_checksum_func_init_logging() != 6733) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mqtee_core_checksum_method_mqttclient_connect() != 64164) {
+    if (uniffi_mqtee_core_checksum_method_mqttclient_connect() != 13202) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mqtee_core_checksum_method_mqttclient_disconnect() != 3729) {
+    if (uniffi_mqtee_core_checksum_method_mqttclient_disconnect() != 29479) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mqtee_core_checksum_method_mqttclient_is_connected() != 26518) {
+    if (uniffi_mqtee_core_checksum_method_mqttclient_is_connected() != 44755) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mqtee_core_checksum_method_mqttclient_publish() != 30668) {
+    if (uniffi_mqtee_core_checksum_method_mqttclient_publish() != 63749) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mqtee_core_checksum_method_mqttclient_subscribe() != 5214) {
+    if (uniffi_mqtee_core_checksum_method_mqttclient_subscribe() != 68) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mqtee_core_checksum_method_mqttclient_unsubscribe() != 36446) {
+    if (uniffi_mqtee_core_checksum_method_mqttclient_unsubscribe() != 29943) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mqtee_core_checksum_constructor_mqttclient_new() != 41116) {
+    if (uniffi_mqtee_core_checksum_constructor_mqttclient_new() != 49329) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mqtee_core_checksum_method_mqtteventhandler_on_event() != 17497) {
+    if (uniffi_mqtee_core_checksum_method_mqtteventhandler_on_event() != 27758) {
         return InitializationResult.apiChecksumMismatch
     }
 

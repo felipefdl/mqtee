@@ -25,6 +25,13 @@ struct PayloadDisplayView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     private static let formattedSizeLimit = 64_000
+    #if !os(macOS)
+    /// Column width below which the four display modes no longer fit as segments.
+    private static let segmentedPickerMinWidth: CGFloat = 360
+    /// Column width below which the metadata beside the topic would squeeze the topic to a few letters.
+    private static let topicBesideMetadataMinWidth: CGFloat = 480
+    @State private var headerWidth: CGFloat = .infinity
+    #endif
 
     private var hasMessage: Bool {
         message != nil
@@ -44,18 +51,65 @@ struct PayloadDisplayView: View {
         }
     }
 
-    private var payloadModePicker: some View {
+    private func payloadTopic(_ message: MQTTMessage) -> some View {
+        Text(message.topic)
+            .lineLimit(1)
+            .truncationMode(.middle)
+    }
+
+    /// Metadata order matches MessageRowView sent order: paperplane · QoS · Retained · size · time
+    /// (MessageRowView inverts order for received messages).
+    private func payloadMetadata(_ message: MQTTMessage) -> some View {
+        HStack(spacing: 0) {
+            if message.sentByMe {
+                Image(systemName: "paperplane.fill")
+                    .font(.caption2)
+                Text(" \u{00B7} ")
+            }
+            Text(message.qos.shortName)
+            if message.retained {
+                Text(" \u{00B7} Retained")
+            }
+            Text(" \u{00B7} \(formattedSize(message.payload.count))")
+            Text(" \u{00B7} \(message.formattedTime)")
+        }
+    }
+
+    private func payloadTopicAndMetadataRow(_ message: MQTTMessage) -> some View {
+        HStack(spacing: 0) {
+            payloadTopic(message)
+            Spacer(minLength: 8)
+            payloadMetadata(message)
+                .layoutPriority(1)
+        }
+    }
+
+    private var payloadModeChoices: some View {
         Picker("Display", selection: $displayMode) {
             ForEach(PayloadDisplayMode.allCases, id: \.self) { mode in
                 Text(mode.localizedName)
                     .tag(mode)
             }
         }
-        #if os(macOS)
-        .pickerStyle(.menu)
-        #else
-        .pickerStyle(.segmented)
-        #endif
+    }
+
+    private var payloadModePicker: some View {
+        Group {
+            #if os(macOS)
+            payloadModeChoices
+                .pickerStyle(.menu)
+            #else
+            // A narrow payload column (beside the message list at a compact height) cannot fit four segments
+            // without truncating them; a menu takes their place there.
+            if headerWidth < Self.segmentedPickerMinWidth {
+                payloadModeChoices
+                    .pickerStyle(.menu)
+            } else {
+                payloadModeChoices
+                    .pickerStyle(.segmented)
+            }
+            #endif
+        }
         .labelsHidden()
         .accessibilityIdentifier("payload.displayMode")
         .disabled(!hasMessage)
@@ -105,6 +159,11 @@ struct PayloadDisplayView: View {
             .padding(.horizontal)
             .padding(.vertical, 8)
             .frame(height: 54)
+            .onGeometryChange(for: CGFloat.self) { proxy in
+                proxy.size.width
+            } action: { newWidth in
+                headerWidth = newWidth
+            }
             #endif
 
             if !isFormattedAvailable && hasMessage {
@@ -118,29 +177,19 @@ struct PayloadDisplayView: View {
             Divider()
 
             if let message {
-                HStack(spacing: 0) {
-                    Text(message.topic)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-
-                    Spacer(minLength: 8)
-
-                    // Metadata order matches MessageRowView sent order: paperplane · QoS · Retained · size · time
-                    // (MessageRowView inverts order for received messages)
-                    HStack(spacing: 0) {
-                        if message.sentByMe {
-                            Image(systemName: "paperplane.fill")
-                                .font(.caption2)
-                            Text(" \u{00B7} ")
+                Group {
+                    #if !os(macOS)
+                    if headerWidth < Self.topicBesideMetadataMinWidth {
+                        VStack(alignment: .leading, spacing: 2) {
+                            payloadTopic(message)
+                            payloadMetadata(message)
                         }
-                        Text(message.qos.shortName)
-                        if message.retained {
-                            Text(" \u{00B7} Retained")
-                        }
-                        Text(" \u{00B7} \(formattedSize(message.payload.count))")
-                        Text(" \u{00B7} \(message.timestamp.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).second(.twoDigits)))")
+                    } else {
+                        payloadTopicAndMetadataRow(message)
                     }
-                    .layoutPriority(1)
+                    #else
+                    payloadTopicAndMetadataRow(message)
+                    #endif
                 }
                 .font(.caption2)
                 .fontDesign(.monospaced)
@@ -189,9 +238,13 @@ struct PayloadDisplayView: View {
                 switch mode {
                 case .formatted where payloadSize <= sizeLimit:
                     let formatted = message.formattedPayload
-                    if detected == .json {
-                        let theme = SyntaxTheme(colorScheme: scheme)
-                        return (JSONHighlighter.highlight(formatted, theme: theme), detected)
+                    switch detected {
+                    case .json:
+                        return (JSONHighlighter.highlight(formatted, theme: SyntaxTheme(colorScheme: scheme)), detected)
+                    case .xml:
+                        return (XMLHighlighter.highlight(formatted, theme: SyntaxTheme(colorScheme: scheme)), detected)
+                    default:
+                        break
                     }
                     var plain = AttributedString(formatted)
                     plain.font = monoFont
@@ -252,6 +305,7 @@ struct PayloadDisplayView: View {
                     }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .font(.caption)
         .padding(.horizontal)

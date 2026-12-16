@@ -15,14 +15,9 @@ struct ConnectionSidebarView: View {
     var onImport: () -> Void
     var onExport: () -> Void
     var onShowSettings: () -> Void = {}
-
-    private var isPhone: Bool {
-        #if os(iOS)
-        UIDevice.current.userInterfaceIdiom == .phone
-        #else
-        false
-        #endif
-    }
+    var onDelete: (Connection) -> Void
+    /// True when the split view shows the sidebar alone, so it carries the welcome content itself.
+    var isCollapsed: Bool = false
 
     @State private var showingFolderManager = false
 
@@ -53,11 +48,11 @@ struct ConnectionSidebarView: View {
         List(selection: $selectedConnectionId) {
             if !store.connections.isEmpty {
                 // Connections not in any folder
-                if isPhone {
+                if isCollapsed {
                     ForEach(store.unfolderedConnections) { connection in
                         connectionRow(connection, folderColor: .gray)
                     }
-                } else {
+                } else if !store.unfolderedConnections.isEmpty {
                     Section("Connections") {
                         ForEach(store.unfolderedConnections) { connection in
                             connectionRow(connection, folderColor: .gray)
@@ -78,6 +73,15 @@ struct ConnectionSidebarView: View {
             }
         }
         .listStyle(.sidebar)
+        #if os(macOS)
+        // On the list, not above the sidebar: the Folders sheet hangs off the sidebar, and a handler above it would
+        // take Escape from the sheet's Done button.
+        .onKeyPress(.escape) {
+            guard selectedConnectionId != nil else { return .ignored }
+            selectedConnectionId = nil
+            return .handled
+        }
+        #endif
         .overlay {
             if store.connections.isEmpty {
                 if store.isSyncing {
@@ -88,7 +92,7 @@ struct ConnectionSidebarView: View {
                             .foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if isPhone {
+                } else if isCollapsed {
                     VStack(spacing: 32) {
                         Spacer()
 
@@ -148,7 +152,12 @@ struct ConnectionSidebarView: View {
                 }
             }
         }
-        .navigationTitle(store.connections.isEmpty && isPhone ? "" : "Connections")
+        .navigationTitle(store.connections.isEmpty && isCollapsed ? "" : "Connections")
+        #if !os(macOS)
+        // Beside the detail, the bar would squeeze the title between its buttons ("Connectio…"); the large title
+        // under the bar already names the list.
+        .toolbar(removing: isCollapsed ? nil : .title)
+        #endif
         .toolbar {
             #if !os(macOS)
             ToolbarItem(placement: .topBarLeading) {
@@ -176,7 +185,7 @@ struct ConnectionSidebarView: View {
             }
             #else
             ToolbarItemGroup(placement: .primaryAction) {
-                if !isPhone || !store.connections.isEmpty {
+                if !isCollapsed || !store.connections.isEmpty {
                     addMenu
                 }
             }
@@ -232,80 +241,4 @@ struct ConnectionSidebarView: View {
             }
         }
     }
-
-    // MARK: - Connection Context Menu
-
-    @ViewBuilder
-    private func connectionContextMenu(for connection: Connection) -> some View {
-        Button {
-            onConnect(connection)
-        } label: {
-            Label("Connect", systemImage: "bolt.fill")
-        }
-        .disabled(ActiveConnectionTracker.shared.isActive(connection.id))
-
-        Divider()
-
-        Button {
-            onEdit(connection)
-        } label: {
-            Label("Edit", systemImage: "pencil")
-        }
-
-        Button {
-            let duplicate = store.duplicateConnection(connection)
-            selectedConnectionId = duplicate.id
-        } label: {
-            Label("Duplicate", systemImage: "plus.square.on.square")
-        }
-
-        Menu("Move to Folder") {
-            Button {
-                store.moveConnection(connection, to: nil)
-            } label: {
-                HStack {
-                    if connection.folderId == nil {
-                        Image(systemName: "checkmark")
-                    }
-                    Text("None")
-                }
-            }
-
-            Divider()
-
-            ForEach(store.sortedFolders) { folder in
-                Button {
-                    store.moveConnection(connection, to: folder)
-                } label: {
-                    HStack {
-                        if connection.folderId == folder.id {
-                            Image(systemName: "checkmark")
-                        }
-                        Circle()
-                            .fill(folder.color.color)
-                            .frame(width: 8, height: 8)
-                        Text(folder.name)
-                    }
-                }
-            }
-        }
-
-        Button {
-            onExportConnection(connection)
-        } label: {
-            Label("Export...", systemImage: "square.and.arrow.up")
-        }
-
-        Divider()
-
-        Button(role: .destructive) {
-            if selectedConnectionId == connection.id {
-                selectedConnectionId = nil
-            }
-            store.deleteConnection(connection)
-        } label: {
-            Label("Delete", systemImage: "trash")
-        }
-    }
-
 }

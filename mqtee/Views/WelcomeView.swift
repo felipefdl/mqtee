@@ -42,22 +42,15 @@ struct WelcomeView: View {
                 }
             }
 
-            HStack(spacing: 16) {
-                Button(action: onNewConnection) {
-                    Label("New Connection", systemImage: "plus.circle")
+            // Stacked when a narrow detail (unfolded iPhone Duo in portrait) would wrap their labels mid-word.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 16) {
+                    actionButtons
+                        .fixedSize()
                 }
-                .buttonStyle(.glass)
-
-                Button(action: onImport) {
-                    Label("Import", systemImage: "square.and.arrow.down")
+                VStack(spacing: 12) {
+                    actionButtons
                 }
-                .buttonStyle(.glass)
-
-                Button(action: onExport) {
-                    Label("Export", systemImage: "square.and.arrow.up")
-                }
-                .buttonStyle(.glass)
-                .disabled(exportDisabled)
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
@@ -72,4 +65,22 @@ struct WelcomeView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    @ViewBuilder
+    private var actionButtons: some View {
+        Button(action: onNewConnection) {
+            Label("New Connection", systemImage: "plus.circle")
+        }
+        .buttonStyle(.glass)
+
+        Button(action: onImport) {
+            Label("Import", systemImage: "square.and.arrow.down")
+        }
+        .buttonStyle(.glass)
+
+        Button(action: onExport) {
+            Label("Export", systemImage: "square.and.arrow.up")
+        }
+        .buttonStyle(.glass)
+        .disabled(exportDisabled)
+    }
 }

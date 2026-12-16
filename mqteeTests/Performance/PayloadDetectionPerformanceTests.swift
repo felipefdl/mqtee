@@ -1,10 +1,11 @@
 import XCTest
 @testable import MQTee
 
-final class PayloadDetectionPerformanceTests: XCTestCase {
+nonisolated final class PayloadDetectionPerformanceTests: XCTestCase {
 
     // MARK: - JSON detection
 
+    @MainActor
     func testDetectJSON_Small() {
         let payload = BenchmarkHelpers.makeJSONString(approximateBytes: 100)
         let data = payload.data(using: .utf8)!
@@ -16,6 +17,7 @@ final class PayloadDetectionPerformanceTests: XCTestCase {
         }
     }
 
+    @MainActor
     func testDetectJSON_Large() {
         let payload = BenchmarkHelpers.makeJSONString(approximateBytes: 50_000)
         let data = payload.data(using: .utf8)!
@@ -27,6 +29,7 @@ final class PayloadDetectionPerformanceTests: XCTestCase {
         }
     }
 
+    @MainActor
     func testDetectInvalidJSON() {
         // Starts with { but is not valid JSON -- forces JSONSerialization parse failure
         let payload = "{this is not valid json at all, missing quotes and colons}"
@@ -41,6 +44,7 @@ final class PayloadDetectionPerformanceTests: XCTestCase {
 
     // MARK: - Plain text detection
 
+    @MainActor
     func testDetectPlainText() {
         let payload = String(repeating: "Hello world, this is plain text. ", count: 10)
         let data = payload.data(using: .utf8)!
@@ -54,6 +58,7 @@ final class PayloadDetectionPerformanceTests: XCTestCase {
 
     // MARK: - Binary detection
 
+    @MainActor
     func testDetectBinary() {
         let data = BenchmarkHelpers.makeBinaryData(size: 256)
 
@@ -66,6 +71,7 @@ final class PayloadDetectionPerformanceTests: XCTestCase {
 
     // MARK: - Mixed batch (realistic distribution)
 
+    @MainActor
     func testDetectMixedBatch_1000() {
         // 60% JSON, 20% plain text, 10% XML, 10% binary
         var payloads: [Data] = []

@@ -20,6 +20,9 @@ extension Bundle {
 struct ConnectingSheet: View {
     let connectionName: String
     let connectionId: UUID
+    /// Why the last attempt failed, kept on screen while the next one waits: the log line below it moves on to the
+    /// retry countdown.
+    var lastError: String? = nil
     var onCancel: () -> Void
 
     private var latestEntry: LogEntry? {
@@ -35,18 +38,26 @@ struct ConnectingSheet: View {
             Text(latestEntry?.message ?? "Starting...")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+            if let lastError {
+                Text(lastError)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+            }
             Spacer()
             Button("Cancel", action: onCancel)
                 .buttonStyle(.glass)
         }
         .padding()
         #if os(macOS)
-        .frame(width: 300, height: 200)
+        .frame(width: 320)
+        .frame(minHeight: 200)
         #endif
     }
 }
 
-#if os(macOS)
 struct DisconnectPopover: View {
     let connectionName: String
     var onDisconnect: () -> Void
@@ -67,4 +78,3 @@ struct DisconnectPopover: View {
         .padding()
     }
 }
-#endif

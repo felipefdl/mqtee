@@ -1,4 +1,5 @@
 import Foundation
+import MQTeeCore
 
 // MARK: - Event Handler
 
@@ -6,7 +7,7 @@ extension MQTTService {
     /// Delay used to coalesce bursts of messages into one delegate call.
     private static let batchInterval: Duration = .milliseconds(100)
 
-    func onEvent(event: ConnectionEvent) {
+    nonisolated func onEvent(event: ConnectionEvent) {
         // Construct MQTTMessage off MainActor for .messageReceived (JSON parsing, date formatting)
         let item: MQTTIngressItem
         if case .messageReceived(let message) = event {

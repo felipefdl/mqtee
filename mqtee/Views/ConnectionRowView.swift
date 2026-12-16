@@ -51,6 +51,10 @@ struct ConnectionRowView: View {
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                    #if !os(macOS)
+                    // The host and port at the end tell connections apart; the username prefix can give way.
+                    .truncationMode(.middle)
+                    #endif
             }
 
             Spacer()

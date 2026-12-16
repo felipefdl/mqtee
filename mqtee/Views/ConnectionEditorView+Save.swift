@@ -79,6 +79,7 @@ extension ConnectionEditorView {
             }
         } else {
             store.addConnection(connection)
+            onCreate(connection)
         }
 
         if hostChanged {

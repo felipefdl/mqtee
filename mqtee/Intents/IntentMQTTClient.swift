@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import MQTeeCore
 
 enum IntentMQTTError: LocalizedError {
     case connectionFailed(String)
@@ -58,6 +59,8 @@ final class IntentMQTTClient: MqttEventHandler, @unchecked Sendable {
 
     // MARK: - Public API
 
+    /// Main actor: the connection config is built from main-actor app models.
+    @MainActor
     func connect(connection: Connection, timeout: Duration) async throws -> MqttClient {
         let credentials = try? KeychainService.shared.loadCredentials(for: connection.id)
         var config = try MQTTConnectionConfig(from: connection, credentials: credentials)

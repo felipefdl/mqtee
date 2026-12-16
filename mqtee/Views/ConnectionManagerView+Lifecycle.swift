@@ -22,6 +22,13 @@ extension ConnectionManagerView {
         }
     }
 
+    /// Disconnects and closes `session`, returning to the connection list.
+    func endSession(_ session: SessionStore) {
+        ActiveConnectionTracker.shared.release(session.connection.id)
+        session.cleanup()
+        activeSession = nil
+    }
+
     func folderForSession(_ session: SessionStore) -> ConnectionFolder? {
         guard let folderId = session.connection.folderId else { return nil }
         return store.folders.first { $0.id == folderId }

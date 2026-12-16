@@ -218,6 +218,19 @@ nonisolated struct Subscription: Identifiable, Hashable, Codable, Sendable {
     }
 }
 
+extension Subscription {
+    /// Log details for a SUBSCRIBE: the QoS, plus the MQTT 5 options that differ from their defaults.
+    func logDetails(mqttVersion: MQTTVersion) -> String {
+        var parts = ["QoS: \(qos.rawValue)"]
+        if mqttVersion == .v5 {
+            if noLocal { parts.append("No Local") }
+            if retainAsPublished { parts.append("Retain As Published") }
+            if retainHandling != .sendOnSubscribe { parts.append("Retain Handling: \(retainHandling.description)") }
+        }
+        return parts.joined(separator: ", ")
+    }
+}
+
 nonisolated enum RetainHandling: Int, CaseIterable, Hashable, Codable, Sendable {
     case sendOnSubscribe = 0
     case sendOnNewSubscribe = 1

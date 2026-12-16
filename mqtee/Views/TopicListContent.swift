@@ -70,6 +70,10 @@ struct TopicListContent: View {
                     .foregroundStyle(.secondary)
                 TextField("Filter topics...", text: $searchText)
                     .textFieldStyle(.plain)
+                    .autocorrectionDisabled()
+                    #if !os(macOS)
+                    .textInputAutocapitalization(.never)
+                    #endif
                 if !searchText.isEmpty {
                     Button {
                         searchText = ""
@@ -182,6 +186,7 @@ struct TopicListContent: View {
                         }
                     }
                     .tag(node)
+                    .columnListRowInsets(.trailing)
                     .contextMenu {
                         topicNodeContextMenu(node: node, session: session)
                     }

@@ -7,7 +7,7 @@ build-rust:
 # Clean Rust build artifacts
 clean-rust:
     cd rust && cargo clean
-    rm -rf MQTeeCore
+    rm -rf MQTeeCore/mqtee_core.xcframework
 
 # Check Rust code
 check-rust:
@@ -58,7 +58,7 @@ build-ios-sim:
 
 # Generate open source license bundle from Rust dependencies
 generate-licenses:
-    cd rust && cargo bundle-licenses --format json --output ../mqtee/Resources/licenses.json
+    rust/generate-licenses.sh
 
 # Run Swift performance benchmarks (XCTest measure blocks)
 bench-swift:

@@ -6,8 +6,8 @@
 import AppIntents
 
 struct ConnectionEntity: AppEntity {
-    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Connection"
-    static var defaultQuery = ConnectionEntityQuery()
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Connection"
+    static let defaultQuery = ConnectionEntityQuery()
 
     var id: UUID
     var name: String

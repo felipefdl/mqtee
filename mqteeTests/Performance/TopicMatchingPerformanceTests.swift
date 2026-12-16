@@ -1,10 +1,11 @@
 import XCTest
 @testable import MQTee
 
-final class TopicMatchingPerformanceTests: XCTestCase {
+nonisolated final class TopicMatchingPerformanceTests: XCTestCase {
 
     // MARK: - Individual pattern types
 
+    @MainActor
     func testExactMatch_10000() {
         let topic = "home/floor1/room3/temperature"
         let pattern = "home/floor1/room3/temperature"
@@ -16,6 +17,7 @@ final class TopicMatchingPerformanceTests: XCTestCase {
         }
     }
 
+    @MainActor
     func testWildcardPlus_10000() {
         let topic = "home/floor1/room3/temperature"
         let pattern = "home/+/room3/+"
@@ -27,6 +29,7 @@ final class TopicMatchingPerformanceTests: XCTestCase {
         }
     }
 
+    @MainActor
     func testWildcardHash_10000() {
         let topic = "home/floor1/room3/temperature"
         let pattern = "home/floor1/#"
@@ -38,6 +41,7 @@ final class TopicMatchingPerformanceTests: XCTestCase {
         }
     }
 
+    @MainActor
     func testNoMatch_10000() {
         let topic = "home/floor1/room3/temperature"
         let pattern = "office/floor2/room1/humidity"
@@ -51,6 +55,7 @@ final class TopicMatchingPerformanceTests: XCTestCase {
 
     // MARK: - Batch filtering (simulates receiveMessages hot path)
 
+    @MainActor
     func testBatchFilter_1000msgs_10subs() {
         let messages = BenchmarkHelpers.makeBatchMessages(count: 1000, uniqueTopics: 50)
         let patterns = BenchmarkHelpers.makeSubscriptionPatterns(count: 10)
@@ -68,6 +73,7 @@ final class TopicMatchingPerformanceTests: XCTestCase {
         }
     }
 
+    @MainActor
     func testBatchFilter_5000msgs_20subs() {
         let messages = BenchmarkHelpers.makeBatchMessages(count: 5000, uniqueTopics: 100)
         let patterns = BenchmarkHelpers.makeSubscriptionPatterns(count: 20)

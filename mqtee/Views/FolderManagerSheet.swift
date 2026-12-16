@@ -70,10 +70,12 @@ struct FolderManagerSheet: View {
 
                     colorPicker(selection: $newFolderColor)
 
+                    // Return adds the typed folder; folders save as they are added, so the footer has only Done.
                     Button("Add Folder") {
                         addFolder()
                     }
-                    .disabled(newFolderName.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!canAddFolder)
                 }
             }
             .padding(16)
@@ -83,18 +85,13 @@ struct FolderManagerSheet: View {
 
     private var footer: some View {
         HStack {
-            Button("Cancel") {
-                dismiss()
-            }
-            .keyboardShortcut(.cancelAction)
-
             Spacer()
 
             Button("Done") {
                 dismiss()
             }
             .buttonStyle(.glassProminent)
-            .keyboardShortcut(.defaultAction)
+            .keyboardShortcut(.cancelAction)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
@@ -115,13 +112,14 @@ struct FolderManagerSheet: View {
 
                 Section {
                     TextField("Folder name", text: $newFolderName)
+                        .onSubmit { if canAddFolder { addFolder() } }
 
                     colorPicker(selection: $newFolderColor)
 
                     Button("Add Folder") {
                         addFolder()
                     }
-                    .disabled(newFolderName.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .disabled(!canAddFolder)
                 } header: {
                     Text("New Folder")
                 }
@@ -246,8 +244,12 @@ struct FolderManagerSheet: View {
 
     // MARK: - Helpers
 
+    private var canAddFolder: Bool {
+        !newFolderName.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
     private func addFolder() {
-        let folder = ConnectionFolder(name: newFolderName, color: newFolderColor)
+        let folder = ConnectionFolder(name: newFolderName.trimmingCharacters(in: .whitespaces), color: newFolderColor)
         store.addFolder(folder)
         newFolderName = ""
         newFolderColor = .blue

@@ -27,7 +27,7 @@ extension SessionStore {
             "Subscribing",
             level: .info,
             topic: topic,
-            details: "QoS: \(qos.rawValue)",
+            details: subscription.logDetails(mqttVersion: connection.mqttVersion),
             connectionId: connection.id
         )
 

@@ -121,6 +121,7 @@ struct MessageListPanel: View {
                     MessageRowView(message: message, color: color, payloadLineLimit: payloadLineLimit)
                         .transaction { $0.animation = nil }
                         .tag(message.id)
+                        .columnListRowInsets(.horizontal)
                         .contextMenu { MessageContextMenu(message: message, session: session) }
                 }
                 Color.clear
@@ -130,10 +131,20 @@ struct MessageListPanel: View {
                     .listRowInsets(EdgeInsets())
             }
             .listStyle(.plain)
+            #if !os(macOS)
+            // Lets the 1pt bottom anchor stay 1pt: at the default minimum row height it leaves an empty band below
+            // the newest message, which the list scrolls to.
+            .environment(\.defaultMinListRowHeight, 0)
+            #endif
             // Recreate the List when it flips between empty and populated: a List that first renders empty keeps
             // stale single-line row heights on macOS.
             .id(list.filteredMessages.isEmpty)
             .defaultScrollAnchor(.bottom)
+            // A macOS List can ignore `defaultScrollAnchor` on its first layout and apply it on the next
+            // event, jumping under the pointer mid-click; scroll explicitly once the rows exist.
+            .onAppear { scrollToBottomIfFollowing(proxy) }
+            .onChange(of: selectedNode) { _, _ in scrollToBottomIfFollowing(proxy) }
+            .onChange(of: showAllDescendants) { _, _ in scrollToBottomIfFollowing(proxy) }
             .background {
                 MessageVersionObserver(
                     session: session,
@@ -155,7 +166,7 @@ struct MessageListPanel: View {
                     }
                 }
             }
-            .overlay(alignment: .bottom) {
+            .pendingMessagesBar {
                 PendingCountOverlay(
                     selectedNode: selectedNode,
                     showAllDescendants: showAllDescendants,
@@ -179,6 +190,13 @@ struct MessageListPanel: View {
 
     private func updateMessages() {
         list.refresh(node: selectedNode, includeDescendants: showAllDescendants, filter: messageFilter, session: session)
+    }
+
+    private func scrollToBottomIfFollowing(_ proxy: ScrollViewProxy) {
+        Task { @MainActor in
+            guard autoScroll, !list.filteredMessages.isEmpty else { return }
+            proxy.scrollTo("bottom-anchor", anchor: .bottom)
+        }
     }
 
     private func applyFilter() {

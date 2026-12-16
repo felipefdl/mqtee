@@ -10,9 +10,9 @@ Root public files: `README.md` (logo, sections, footer), `LICENSE.md` (Apache-2.
 
 - **macOS**: 26.0+ (Tahoe) - No backwards compatibility
 - **iOS/iPadOS**: 26.0+
-- **Xcode**: 26.0+
+- **Xcode**: 27.0+
 - **Swift**: 6.0+
-- **Rust**: 1.87.0+ (edition 2024)
+- **Rust**: 1.100+ (edition 2024)
 - **cargo-bundle-licenses**: For generating open source license attribution
 
 ## Latest Versions Policy
@@ -124,10 +124,8 @@ mqtee/
       PlatformImage.swift          # Cross-platform image type (NSImage/UIImage)
       MessageExportService.swift    # Message export to file (JSON, CSV)
       PlatformClipboard.swift      # Cross-platform clipboard abstraction
-      mqtee_core.swift             # Generated UniFFI Swift bindings (do not edit)
   rust/                      # Rust MQTT core library
     Cargo.toml               # Package config and dependencies
-    build.rs                 # UniFFI build script (proc-macro mode)
     uniffi-bindgen.rs        # UniFFI binding generator binary
     build-xcframework.sh     # Universal binary build script (arm64 + x86_64)
     src/
@@ -140,11 +138,10 @@ mqtee/
     Services/                # Service unit tests
   mqteeUITests/              # UI tests (XCTest framework)
   mqteeIntegrationTests/     # Integration tests (local rumqttd broker)
-  MQTeeCore/                 # Built Rust library output (generated, not committed; just build-rust)
-    mqtee_core.xcframework/  # XCFramework with macOS + iOS slices
-    Headers/mqtee_coreFFI.h  # FFI C header
-    Headers/module.modulemap # Module map for Swift import
-    Sources/mqtee_core.swift # Generated Swift bindings (copied to Services/)
+  MQTeeCore/                 # Local Swift package wrapping the Rust core; the app imports `MQTeeCore`
+    Package.swift            # binaryTarget `mqtee_coreFFI` (the XCFramework) + Swift target `MQTeeCore`
+    Sources/MQTeeCore/mqtee_core.swift # Generated UniFFI Swift bindings (committed; do not edit)
+    mqtee_core.xcframework/  # macOS + iOS slices with mqtee_coreFFI.h and its module map (generated, not committed; just build-rust)
   justfile                   # Build task runner
 ```
 
@@ -164,7 +161,7 @@ mqtee/
 ### Dependencies
 - `rumqttc` 0.25 - MQTT 3.1.1 and 5.0 client with rustls TLS (v5 via `rumqttc::v5` module)
 - `tokio` 1.54 - Async runtime (rt-multi-thread, sync, time, macros)
-- `uniffi` 0.32 - Swift FFI generation (proc-macro mode, no UDL)
+- `uniffi` 0.33 - Swift FFI generation (proc-macro mode, no UDL)
 - `rustls` 0.23 - TLS implementation; PEM parsing via `rustls::pki_types::pem::PemObject`
 - `rustls-platform-verifier` 0.7 - Default server trust from the OS trust store (Security.framework)
 - `thiserror` 2 - Error handling
@@ -228,7 +225,7 @@ mqtee/
 
 ## Rust Conventions
 
-- Edition 2024, minimum version 1.87.0 (UniFFI 0.32 MSRV)
+- Edition 2024, minimum version 1.100 (`rust-version` in `Cargo.toml`)
 - Run clippy with `-D warnings`
 - rustfmt with `max_width = 120` and `tab_spaces = 2`
 - Use UniFFI for Swift bindings
@@ -239,8 +236,11 @@ mqtee/
 
 - Rust library exposes MQTT functionality through UniFFI (pure proc-macro mode, no UDL file)
 - All FFI types use `#[derive(uniffi::Record)]`, `#[derive(uniffi::Enum)]`, `#[uniffi::export]` proc macros
-- Generated Swift bindings in `mqtee/Services/mqtee_core.swift`
+- `MQTeeCore/` is a local Swift package, linked by the app target as the `MQTeeCore` product. Swift files that use Rust types `import MQTeeCore`
+- Generated Swift bindings in `MQTeeCore/Sources/MQTeeCore/mqtee_core.swift`, written by `rust/build-xcframework.sh`; never edit them by hand
 - Built library in `MQTeeCore/mqtee_core.xcframework/` (macOS + iOS XCFramework)
+- The bindings live in their own module so they compile with nonisolated default isolation; the app targets default to `MainActor`
+- Rust calls `MqttEventHandler.onEvent` on its own threads, and the protocol is `Sendable`: a conformer is either `@MainActor` with a `nonisolated` `onEvent` (`MQTTService`) or a `nonisolated` `Sendable` type
 - Handle async Rust calls with `Task.detached` in Swift
 
 ## Building
@@ -249,7 +249,7 @@ mqtee/
 
 ```sh
 just build-rust    # Build Rust XCFramework (macOS + iOS) and generate Swift bindings
-just clean-rust    # Clean Rust build artifacts and MQTeeCore/
+just clean-rust    # Clean Rust build artifacts and MQTeeCore/mqtee_core.xcframework
 just check-rust    # cargo check
 just test-rust     # cargo test
 just fmt-rust      # cargo fmt
@@ -262,9 +262,9 @@ just build-ios-sim # Build for iOS Simulator
 
 ### Manual
 
-1. Build Rust XCFramework: `cd rust && ./build-xcframework.sh`
-2. Open `mqtee.xcodeproj` and build in Xcode (select macOS or iOS destination)
-3. Regenerate UniFFI bindings after Rust API changes
+1. Build Rust XCFramework and regenerate the bindings: `cd rust && ./build-xcframework.sh` (writes `MQTeeCore/mqtee_core.xcframework` and `MQTeeCore/Sources/MQTeeCore/mqtee_core.swift`)
+2. Open `mqtee.xcodeproj` and build in Xcode (select macOS or iOS destination); Xcode resolves the local `MQTeeCore` package
+3. After Rust API changes, rerun step 1 and commit the regenerated bindings
 
 ## Distribution
 

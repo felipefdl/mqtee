@@ -1,6 +1,8 @@
 #if INTEGRATION_TESTS
-import Testing
 import Foundation
+import MQTeeCore
+import Synchronization
+import Testing
 @testable import MQTee
 
 @Suite("MQTT Integration", .serialized)
@@ -40,7 +42,7 @@ struct MQTTIntegrationTests {
     func connectAndDisconnect() async throws {
         let config = makeConfig()
 
-        let connectedExpectation = UncheckedSendableBox(value: false)
+        let connectedExpectation = LockedBox(value: false)
         let handler = TestEventHandler { event in
             if case .connected = event {
                 connectedExpectation.value = true
@@ -64,8 +66,8 @@ struct MQTTIntegrationTests {
         let pubConfig = makeConfig()
         let subConfig = makeConfig()
 
-        let receivedMessage = UncheckedSendableBox<String?>(value: nil)
-        let subConnected = UncheckedSendableBox(value: false)
+        let receivedMessage = LockedBox<String?>(value: nil)
+        let subConnected = LockedBox(value: false)
 
         let subHandler = TestEventHandler { event in
             switch event {
@@ -80,7 +82,7 @@ struct MQTTIntegrationTests {
             }
         }
 
-        let pubConnected = UncheckedSendableBox(value: false)
+        let pubConnected = LockedBox(value: false)
         let pubHandler = TestEventHandler { event in
             if case .connected = event {
                 pubConnected.value = true
@@ -124,8 +126,8 @@ struct MQTTIntegrationTests {
     @Test("QoS 1 publish")
     func qos1Publish() async throws {
         let config = makeConfig()
-        let connected = UncheckedSendableBox(value: false)
-        let ackReceived = UncheckedSendableBox(value: false)
+        let connected = LockedBox(value: false)
+        let ackReceived = LockedBox(value: false)
 
         let handler = TestEventHandler { event in
             switch event {
@@ -154,8 +156,8 @@ struct MQTTIntegrationTests {
     @Test("TLS connection")
     func tlsConnection() async throws {
         let config = makeConfig(port: Self.tlsPort, useTls: true, allowInsecureTls: true)
-        let connected = UncheckedSendableBox(value: false)
-        let lastError = UncheckedSendableBox<String?>(value: nil)
+        let connected = LockedBox(value: false)
+        let lastError = LockedBox<String?>(value: nil)
 
         let handler = TestEventHandler { event in
             switch event {
@@ -182,11 +184,17 @@ struct MQTTIntegrationTests {
 
 // MARK: - Test Helpers
 
-final class UncheckedSendableBox<T>: @unchecked Sendable {
-    var value: T
+/// Value shared between the Rust callback thread and the test body.
+nonisolated final class LockedBox<T: Sendable>: Sendable {
+    private let storage: Mutex<T>
 
     init(value: T) {
-        self.value = value
+        storage = Mutex(value)
+    }
+
+    var value: T {
+        get { storage.withLock { $0 } }
+        set { storage.withLock { $0 = newValue } }
     }
 }
 

@@ -5,15 +5,16 @@
 
 import AppIntents
 import Foundation
+import MQTeeCore
 
 enum QoSLevelAppEnum: Int, AppEnum {
     case atMostOnce = 0
     case atLeastOnce = 1
     case exactlyOnce = 2
 
-    static var typeDisplayRepresentation: TypeDisplayRepresentation = "QoS Level"
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "QoS Level"
 
-    static var caseDisplayRepresentations: [QoSLevelAppEnum: DisplayRepresentation] = [
+    static let caseDisplayRepresentations: [QoSLevelAppEnum: DisplayRepresentation] = [
         .atMostOnce: "QoS 0 - At most once",
         .atLeastOnce: "QoS 1 - At least once",
         .exactlyOnce: "QoS 2 - Exactly once",
@@ -29,8 +30,8 @@ enum QoSLevelAppEnum: Int, AppEnum {
 }
 
 struct PublishMessageIntent: AppIntent {
-    static var title: LocalizedStringResource = "Publish MQTT Message"
-    static var description: IntentDescription = "Publish a message to an MQTT topic"
+    static let title: LocalizedStringResource = "Publish MQTT Message"
+    static let description: IntentDescription = "Publish a message to an MQTT topic"
 
     @Parameter(title: "Connection")
     var connection: ConnectionEntity
@@ -50,7 +51,7 @@ struct PublishMessageIntent: AppIntent {
     @Parameter(title: "Timeout (seconds)", default: 10, inclusiveRange: (1, 300))
     var timeout: Int
 
-    /// Main actor: the intent client and the generated UniFFI bindings are main-actor isolated.
+    /// Main actor: the intent client builds its connection config from main-actor app models.
     /// Every MQTT call only enqueues work for the Rust runtime, so nothing here blocks the main thread.
     @MainActor
     func perform() async throws -> some IntentResult {
