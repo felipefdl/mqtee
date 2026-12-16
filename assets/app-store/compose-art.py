@@ -89,51 +89,68 @@ def compose(name, size, corners, title, subtitle, shot):
     return out
 
 
-LOGO_SVG = Path(__file__).parents[2] / "mqtee/Assets.xcassets/MQTeeLogo.imageset/LogoMQTee_NoBackgroud.svg"
+MONO = "/System/Library/Fonts/Menlo.ttc"
+
+# Rows of topic chips above and below the headline: (y, text size, [(topic, value), ...]), each row centered.
+# The two rows nearest the headline fit the tightest crop (search results, about 2180x1450 around the safe area);
+# the rows beyond them show in the wider header crop and in full-canvas placements.
+CHIP_ROWS = [
+    (30, 46, [("boat/bilge/level", "3 cm"), ("factory/line1/conveyor/speed", "1.2 m/s"), ("sensors/+/status", "online")]),
+    (245, 46, [("garden/soil/moisture", "48%"), ("office/co2", "612 ppm"), ("home/garage/door", "closed")]),
+    (455, 50, [("home/livingroom/temperature", "21.5"), ("home/kitchen/light", "on")]),
+    (1700, 50, [("factory/line1/press", "210 bar"), ("greenhouse/humidity", "71%")]),
+    (1915, 46, [("home/hall/motion", "clear"), ("workshop/3d-printer/progress", "64%"), ("pool/ph", "7.3")]),
+    (2130, 46, [("solar/inverter/power", "3.4 kW"), ("home/bedroom/blinds", "open"), ("garage/ev/charge", "80%")]),
+]
+
+
+def chip(text_size, topic, value):
+    topic_font = ImageFont.truetype(MONO, text_size)
+    value_font = ImageFont.truetype(MONO, text_size, index=1)
+    probe = ImageDraw.Draw(Image.new("RGB", (1, 1)))
+    pad, gap, dot = round(text_size * 0.75), round(text_size * 0.7), round(text_size * 0.42)
+    topic_w, value_w = probe.textlength(topic, font=topic_font), probe.textlength(value, font=value_font)
+    size = (round(pad + dot + gap * 0.6 + topic_w + gap + value_w + pad), round(text_size * 2.3))
+    pill = Image.new("RGBA", size, (0, 0, 0, 0))
+    draw = ImageDraw.Draw(pill)
+    draw.rounded_rectangle((0, 0, size[0] - 1, size[1] - 1), size[1] // 2, fill=(255, 255, 255, 236))
+    mid = size[1] / 2
+    draw.ellipse((pad, mid - dot / 2, pad + dot, mid + dot / 2), fill=(52, 199, 89))
+    x = pad + dot + gap * 0.6
+    draw.text((x, mid), topic, font=topic_font, fill=(60, 48, 44), anchor="lm")
+    draw.text((x + topic_w + gap, mid), value, font=value_font, fill=(214, 72, 0), anchor="lm")
+    return pill
 
 
 def compose_universal():
     """The 5244x2950 universal creative asset (product page header and search results) for the app on every device.
 
-    Apple crops it per device, so the logo stays inside the art safe area
-    (1402x962 at x 1921, y 660). The rings around it are auxiliary art: messages
-    spreading out from a broker, with a few subscribers on them.
+    Apple crops it per device, so the headline stays inside the art safe area
+    (1402x962 at x 1921, y 660). The topic chips around it are auxiliary art.
     """
-    import math, subprocess, tempfile
-
     size = (5244, 2950)
     canvas = gradient(size, ORANGE).convert("RGBA")
     cx, cy = 1921 + 1402 // 2, 660 + 962 // 2
 
     glow = Image.new("RGBA", size, (255, 226, 120, 0))  # same color at zero alpha, so the blur does not darken the edge
-    ImageDraw.Draw(glow).ellipse((cx - 900, cy - 900, cx + 900, cy + 900), fill=(255, 226, 120, 170))
+    ImageDraw.Draw(glow).ellipse((cx - 1000, cy - 700, cx + 1000, cy + 700), fill=(255, 226, 120, 150))
     canvas = Image.alpha_composite(canvas, glow.filter(ImageFilter.GaussianBlur(330)))
 
-    rings = Image.new("RGBA", size, (0, 0, 0, 0))
-    draw = ImageDraw.Draw(rings)
-    nodes = {1: (205,), 2: (332, 148), 3: (24, 196), 4: (168, 350, 300), 5: (212, 12)}
-    for index in range(1, 7):
-        radius = 500 + index * 330
-        alpha = max(26, 120 - index * 17)
-        draw.ellipse((cx - radius, cy - radius, cx + radius, cy + radius), outline=(255, 255, 255, alpha), width=7)
-        for angle in nodes.get(index, ()):
-            x = cx + radius * math.cos(math.radians(angle))
-            y = cy + radius * math.sin(math.radians(angle))
-            dot = 34 - index * 2
-            draw.ellipse((x - dot * 2.2, y - dot * 2.2, x + dot * 2.2, y + dot * 2.2), fill=(255, 255, 255, 46))
-            draw.ellipse((x - dot, y - dot, x + dot, y + dot), fill=(255, 255, 255, 235))
-    canvas = Image.alpha_composite(canvas, rings)
+    for y, text_size, entries in CHIP_ROWS:
+        pills = [chip(text_size, topic, value) for topic, value in entries]
+        gap = round(text_size * 1.5)
+        x = cx - (sum(pill.width for pill in pills) + gap * (len(pills) - 1)) // 2
+        for pill in pills:
+            shadow = Image.new("RGBA", size, (0, 0, 0, 0))
+            ImageDraw.Draw(shadow).rounded_rectangle((x + 10, y + 26, x + pill.width + 10, y + pill.height + 26), pill.height // 2, fill=(110, 30, 0, 110))
+            canvas = Image.alpha_composite(canvas, shadow.filter(ImageFilter.GaussianBlur(30)))
+            canvas.alpha_composite(pill, (x, y))
+            x += pill.width + gap
 
-    with tempfile.NamedTemporaryFile(suffix=".png") as raster:
-        subprocess.run(["magick", "-background", "none", "-density", "700", str(LOGO_SVG), raster.name], check=True)
-        logo = Image.open(raster.name).convert("RGBA")
-    height = 700
-    logo = logo.resize((round(logo.width * height / logo.height), height), Image.Resampling.LANCZOS)
-    at = (cx - logo.width // 2, cy - logo.height // 2)
-    shade = Image.new("RGBA", size, (0, 0, 0, 0))
-    shade.paste((120, 30, 0, 130), (at[0] + 14, at[1] + 24), logo.getchannel("A"))
-    canvas = Image.alpha_composite(canvas, shade.filter(ImageFilter.GaussianBlur(28)))
-    canvas.alpha_composite(logo, at)
+    draw = ImageDraw.Draw(canvas)
+    draw.text((cx, cy - 235), "Talk to", font=ImageFont.truetype(FONT, 250, index=BOLD), fill=INK, anchor="mm")
+    draw.text((cx, cy + 25), "Your Devices", font=ImageFont.truetype(FONT, 215, index=BOLD), fill=INK, anchor="mm")
+    draw.text((cx, cy + 265), "Your MQTT Companion", font=ImageFont.truetype(FONT, 116, index=LIGHT), fill=INK, anchor="mm")
 
     out = ROOT.parent / "header" / "universal.png"
     canvas.convert("RGB").save(out)
