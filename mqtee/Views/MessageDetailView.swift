@@ -104,7 +104,7 @@ struct MessageDetailView: View {
             // At a compact height (iPhone or folded iPhone Duo in landscape) the list and payload sit side by side.
             // Otherwise the narrow screen gives the list its whole height and a selected message's payload opens as a
             // screen of its own: stacked under the list, the payload left room for about one row.
-            let sideBySide = verticalSizeClass == .compact
+            let sideBySide = isSideBySide
             HStack(spacing: 0) {
                 messageListView
                     .frame(maxWidth: .infinity)
@@ -122,12 +122,9 @@ struct MessageDetailView: View {
                     isClosingForSideBySide = true
                 }
             }
-            .onChange(of: selectedMessage) { _, newValue in
-                if newValue != nil && !sideBySide { isPayloadPushed = true }
-            }
-            .onChange(of: sideBySide) { _, newValue in
-                // Back in the list-only layout with a message selected, its payload opens as its own screen again,
-                // where a tap on the selected row would change nothing.
+            .onChange(of: sideBySide, initial: true) { _, newValue in
+                // Entering the list-only layout with a message selected (folded with one selected side by side, or
+                // turned back from a compact height) opens its payload as its own screen, as a tap would.
                 if !newValue && selectedMessage != nil { isPayloadPushed = true }
             }
             .onChange(of: isPayloadPushed) { _, newValue in
@@ -205,10 +202,9 @@ struct MessageDetailView: View {
             MessageFilterBar(filter: $messageFilter)
             Divider()
             ScrollViewReader { proxy in
-                List(selection: listSelectionID) {
+                List(selection: listSelection) {
                     ForEach(list.filteredMessages) { message in
-                        MessageRowView(message: message, color: list.topicColors[message.topic] ?? .secondary)
-                            .transaction { $0.animation = nil }
+                        messageRow(message)
                             .tag(message.id)
                             .columnListRowInsets(.horizontal)
                             .contextMenu { MessageContextMenu(message: message, session: session) }
@@ -276,6 +272,44 @@ struct MessageDetailView: View {
             }
         }
     }
+
+    /// List selection marks the message whose payload shows beside the list. In the list-only layout the rows are
+    /// buttons instead: a tap always opens the payload, also on a row selected before this screen appeared.
+    private var listSelection: Binding<UUID?>? {
+        #if os(macOS)
+        listSelectionID
+        #else
+        isSideBySide ? listSelectionID : nil
+        #endif
+    }
+
+    @ViewBuilder
+    private func messageRow(_ message: MQTTMessage) -> some View {
+        let row = MessageRowView(message: message, color: list.topicColors[message.topic] ?? .secondary)
+            .transaction { $0.animation = nil }
+        #if os(macOS)
+        row
+        #else
+        if isSideBySide {
+            row
+        } else {
+            Button {
+                selectedMessage = message
+                isPayloadPushed = true
+            } label: {
+                // The row's own colors, not the button tint.
+                row.foregroundStyle(.primary)
+            }
+        }
+        #endif
+    }
+
+    #if !os(macOS)
+    /// At a compact height (iPhone or folded iPhone Duo in landscape) the list and payload sit side by side.
+    private var isSideBySide: Bool {
+        verticalSizeClass == .compact
+    }
+    #endif
 
     private var payloadView: some View {
         PayloadDisplayView(message: selectedMessage)

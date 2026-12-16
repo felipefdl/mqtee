@@ -46,9 +46,15 @@ struct MessageFilterBar: View {
                 MessageFilterPopover(filter: $filter)
             }
             .sheet(isPresented: horizontalSizeClass == .compact ? $showFilters : .constant(false)) {
-                MessageFilterPopover(filter: $filter)
-                    .presentationDetents([.medium])
-                    .presentationDragIndicator(.visible)
+                // Top-aligned and scrolling: taller than the medium detent (a folded iPhone Duo, a phone in
+                // landscape), the filters keep their title below the grabber and reach Reset All by scrolling.
+                ScrollView {
+                    MessageFilterPopover(filter: $filter)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
             }
             #endif
         }

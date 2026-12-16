@@ -34,6 +34,11 @@ struct TreeView: View {
                     selectedNode: $selectedNode
                 )
             }
+            // A selected message belongs to its topic: cleared here, where every layout sees the topic change, also
+            // leaving a topic pushed on a narrow screen, so reopening it never inherits an earlier selection.
+            .onChange(of: selectedNode) { _, _ in
+                selectedMessage = nil
+            }
     }
 
     var messageListPanel: some View {

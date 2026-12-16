@@ -98,7 +98,6 @@ struct MessageListPanel: View {
         }
         .onChange(of: selectedNode) { _, _ in
             list.reset()
-            selectedMessage = nil
             autoScroll = true
             updateMessages()
         }
