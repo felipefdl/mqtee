@@ -89,20 +89,6 @@ def compose(name, size, corners, title, subtitle, shot):
     return out
 
 
-def device(shot, width, unit):
-    """A framed screenshot scaled to `width`, with its rounded mask."""
-    screen = Image.open(ROOT / shot).convert("RGB")
-    bezel = round(26 * unit)
-    scale = (width - 2 * bezel) / screen.width
-    screen = screen.resize((width - 2 * bezel, round(screen.height * scale)), Image.Resampling.LANCZOS)
-    radius = round(118 * unit * scale)
-    size = (width, screen.height + 2 * bezel)
-    body = Image.new("RGB", size, (8, 8, 9))
-    ImageDraw.Draw(body).rounded_rectangle((0, 0, size[0] - 1, size[1] - 1), radius + bezel, outline=(92, 92, 96), width=max(3, round(5 * unit)))
-    body.paste(screen, (bezel, bezel), rounded(screen.size, radius))
-    return body, rounded(size, radius + bezel)
-
-
 LOGO_SVG = Path(__file__).parents[2] / "mqtee/Assets.xcassets/MQTeeLogo.imageset/LogoMQTee_NoBackgroud.svg"
 
 
@@ -110,30 +96,43 @@ def compose_universal():
     """The 5244x2950 universal creative asset (product page header and search results) for the app on every device.
 
     Apple crops it per device, so the logo stays inside the art safe area
-    (1402x962 at x 1921, y 660) and the app screens beside it are auxiliary art.
+    (1402x962 at x 1921, y 660). The rings around it are auxiliary art: messages
+    spreading out from a broker, with a few subscribers on them.
     """
-    import subprocess, tempfile
+    import math, subprocess, tempfile
 
     size = (5244, 2950)
     canvas = gradient(size, ORANGE).convert("RGBA")
-    safe_x, safe_y, safe_w, safe_h = 1921, 660, 1402, 962
-    for shot, width, x in (("unfolded/02-session-dark.png", 1500, 250), ("unfolded/05-message-detail-dark.png", 1500, 3494)):
-        body, mask = device(shot, width, 2.1)
-        y = safe_y + (safe_h - body.height) // 2
-        shadow = Image.new("RGBA", size, (0, 0, 0, 0))
-        ImageDraw.Draw(shadow).rounded_rectangle((x + 40, y + 50, x + body.width + 40, y + body.height + 50), 120, fill=(60, 10, 0, 150))
-        canvas = Image.alpha_composite(canvas, shadow.filter(ImageFilter.GaussianBlur(60)))
-        canvas.paste(body, (x, y), mask)
+    cx, cy = 1921 + 1402 // 2, 660 + 962 // 2
+
+    glow = Image.new("RGBA", size, (255, 226, 120, 0))  # same color at zero alpha, so the blur does not darken the edge
+    ImageDraw.Draw(glow).ellipse((cx - 900, cy - 900, cx + 900, cy + 900), fill=(255, 226, 120, 170))
+    canvas = Image.alpha_composite(canvas, glow.filter(ImageFilter.GaussianBlur(330)))
+
+    rings = Image.new("RGBA", size, (0, 0, 0, 0))
+    draw = ImageDraw.Draw(rings)
+    nodes = {1: (205,), 2: (332, 148), 3: (24, 196), 4: (168, 350, 300), 5: (212, 12)}
+    for index in range(1, 7):
+        radius = 500 + index * 330
+        alpha = max(26, 120 - index * 17)
+        draw.ellipse((cx - radius, cy - radius, cx + radius, cy + radius), outline=(255, 255, 255, alpha), width=7)
+        for angle in nodes.get(index, ()):
+            x = cx + radius * math.cos(math.radians(angle))
+            y = cy + radius * math.sin(math.radians(angle))
+            dot = 34 - index * 2
+            draw.ellipse((x - dot * 2.2, y - dot * 2.2, x + dot * 2.2, y + dot * 2.2), fill=(255, 255, 255, 46))
+            draw.ellipse((x - dot, y - dot, x + dot, y + dot), fill=(255, 255, 255, 235))
+    canvas = Image.alpha_composite(canvas, rings)
 
     with tempfile.NamedTemporaryFile(suffix=".png") as raster:
         subprocess.run(["magick", "-background", "none", "-density", "700", str(LOGO_SVG), raster.name], check=True)
         logo = Image.open(raster.name).convert("RGBA")
-    height = 720
+    height = 700
     logo = logo.resize((round(logo.width * height / logo.height), height), Image.Resampling.LANCZOS)
-    at = (safe_x + (safe_w - logo.width) // 2, safe_y + (safe_h - logo.height) // 2)
+    at = (cx - logo.width // 2, cy - logo.height // 2)
     shade = Image.new("RGBA", size, (0, 0, 0, 0))
-    shade.paste((90, 20, 0, 120), (at[0] + 14, at[1] + 22), logo.getchannel("A"))
-    canvas = Image.alpha_composite(canvas, shade.filter(ImageFilter.GaussianBlur(26)))
+    shade.paste((120, 30, 0, 130), (at[0] + 14, at[1] + 24), logo.getchannel("A"))
+    canvas = Image.alpha_composite(canvas, shade.filter(ImageFilter.GaussianBlur(28)))
     canvas.alpha_composite(logo, at)
 
     out = ROOT.parent / "header" / "universal.png"
